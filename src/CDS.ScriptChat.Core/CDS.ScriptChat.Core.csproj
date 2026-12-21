@@ -21,11 +21,11 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Anthropic" Version="13.20.0" />
+		<PackageReference Include="Anthropic" Version="13.23.0" />
 		<!-- D22. CSharp rather than Common: MetadataCompilation needs CSharpCompilation.Create,
 		     and Common comes in transitively for the resolver. Version matches the one the
 		     consuming scripting hosts already load, so no diamond is introduced. -->
-		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
+		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
 		<PackageReference Include="Microsoft.Extensions.AI" Version="10.11.1" />
 		<PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.11.1" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
