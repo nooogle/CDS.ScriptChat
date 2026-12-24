@@ -17,8 +17,11 @@ and Fable.
 
 ## Status
 
-- **Next: Avalonia panel, then images** (planned 2026-12-24, D26–D30). Nothing is
-  built yet. See "Milestones 3–7" below for the order and the open questions.
+- **Next: Avalonia panel, then images** (planned 2026-12-24, D26–D30). See
+  "Milestones 3–7" below for the order and the open questions.
+- **Milestone 3** (rename to `CDS.ScriptChat`) — **renamed 2026-12-24, one check
+  outstanding**: the NuGet trusted-publishing policy must be confirmed to name the
+  new repo before the next release.
 - **Scope was narrowed on 2026-08-24 (D21): C# script chat, nothing else.**
   *(Relaxed for images only on 2026-12-24 — D27.)*
   Planning had drifted toward a general in-app assistant — chat with no script,
@@ -420,6 +423,8 @@ milestone 4, particularly timing, supported platforms and how it displays images
 - Update package URLs, solution name, README, badges, `repos.json` in the parent repo,
   and local clones.
 - **Done when** CI passes under the new name and the publishing policy is confirmed.
+- **Status (2026-12-24):** renamed (#77) and CI passes. The publishing policy is still
+  to be confirmed on nuget.org.
 
 ### Milestone 4 — shared behaviour in Core (D28)
 
