@@ -1,8 +1,8 @@
 # CDS.ScriptChat
 
-[![CI](https://github.com/nooogle/CDS.ScriptChat.WinForms/actions/workflows/ci.yml/badge.svg)](https://github.com/nooogle/CDS.ScriptChat.WinForms/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/nooogle/CDS.ScriptChat.WinForms/actions/workflows/codeql.yml/badge.svg)](https://github.com/nooogle/CDS.ScriptChat.WinForms/actions/workflows/codeql.yml)
-[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/nooogle/CDS.ScriptChat.WinForms/badge)](https://securityscorecards.dev/viewer/?uri=github.com/nooogle/CDS.ScriptChat.WinForms)
+[![CI](https://github.com/nooogle/CDS.ScriptChat/actions/workflows/ci.yml/badge.svg)](https://github.com/nooogle/CDS.ScriptChat/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/nooogle/CDS.ScriptChat/actions/workflows/codeql.yml/badge.svg)](https://github.com/nooogle/CDS.ScriptChat/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/nooogle/CDS.ScriptChat/badge)](https://securityscorecards.dev/viewer/?uri=github.com/nooogle/CDS.ScriptChat)
 [![NuGet: CDS.ScriptChat.WinForms](https://img.shields.io/nuget/v/CDS.ScriptChat.WinForms?label=CDS.ScriptChat.WinForms)](https://www.nuget.org/packages/CDS.ScriptChat.WinForms)
 [![NuGet: CDS.ScriptChat.Core](https://img.shields.io/nuget/v/CDS.ScriptChat.Core?label=CDS.ScriptChat.Core)](https://www.nuget.org/packages/CDS.ScriptChat.Core)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -305,7 +305,7 @@ last round of API fixes.
 | | |
 |---|---|
 | Grok | Enum value exists; the factory throws. Claude and OpenAI are wired. |
-| Gemini, local/self-hosted models | No base-URL override yet. Local models are the most-wanted of these — see [#38](https://github.com/nooogle/CDS.ScriptChat.WinForms/issues/38). |
+| Gemini, local/self-hosted models | No base-URL override yet. Local models are the most-wanted of these — see [#38](https://github.com/nooogle/CDS.ScriptChat/issues/38). |
 | Streaming responses | A turn arrives complete, not token by token. |
 | Per-hunk accept/reject | A patch is accepted or rejected whole. |
 | Image/multi-modal input | Text only. |
@@ -319,7 +319,7 @@ parked with the reasoning written down — see D21 in
 ## Building from source
 
 ```
-dotnet build CDS.ScriptChat.WinForms.slnx
+dotnet build CDS.ScriptChat.slnx
 ```
 
 Tests use the modern MSTest runner (Microsoft.Testing.Platform), so run them
