@@ -208,6 +208,14 @@ public partial class ScriptChatPanel : UserControl
     public void AttachSession(ScriptChatSession? session)
     {
         _session = session;
+
+        // An unedited recalled prompt belongs to the previous conversation; what the user had
+        // typed is theirs, so it carries over as any other typed text does.
+        if (_recallIndex is not null && _inputTextBox.Text == _recalledText)
+        {
+            ShowInInputBox(_recallDraft);
+        }
+
         ResetRecall();
         ClearTranscript();
 
