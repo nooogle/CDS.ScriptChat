@@ -281,6 +281,8 @@ public partial class ScriptChatPanel : UserControl
         await SendCurrentInputAsync().ConfigureAwait(true);
     }
 
+    internal bool TryRecallPrompt(Keys keyData) => false;
+
     internal async Task SendCurrentInputAsync()
     {
         if (_turnInFlight || _session is null || ScriptTextProvider is null || _pendingTurnIndex is not null)
