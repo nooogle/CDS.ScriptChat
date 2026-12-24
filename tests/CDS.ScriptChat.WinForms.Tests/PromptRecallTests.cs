@@ -1,3 +1,5 @@
+using System.Reflection;
+
 using AwesomeAssertions;
 
 using CDS.ScriptChat.Core;
@@ -8,7 +10,7 @@ namespace CDS.ScriptChat.WinForms.Tests;
 
 /// <summary>
 /// Up and Down in the input box walk back and forth through the prompts of the attached
-/// conversation, without ever losing what the user had typed.
+/// conversation, and Down past the newest one brings back what the user had typed.
 /// </summary>
 [TestClass]
 [TestCategory("PromptRecall")]
@@ -142,6 +144,60 @@ public sealed class PromptRecallTests
     }
 
     [TestMethod]
+    public async Task AttachingAnotherSessionMidRecall_PutsTheDraftBack()
+    {
+        using var panel = await CreatePanelAsync("first");
+        var input = FindInputBox(panel);
+        input.Text = "half-typed";
+        panel.TryRecallPrompt(Keys.Up);
+        input.Text.Should().Be("first");
+
+        panel.AttachSession(new ScriptChatSession(new FakeChatClient()));
+
+        input.Text.Should().Be("half-typed");
+    }
+
+    [TestMethod]
+    public async Task AttachingAnotherSession_KeepsARecalledPromptTheUserHasEdited()
+    {
+        using var panel = await CreatePanelAsync("first");
+        var input = FindInputBox(panel);
+        panel.TryRecallPrompt(Keys.Up);
+        input.Text = "first, tweaked";
+
+        panel.AttachSession(new ScriptChatSession(new FakeChatClient()));
+
+        input.Text.Should().Be("first, tweaked");
+    }
+
+    [TestMethod]
+    public async Task PressingUpInTheInputBox_RecallsAndSwallowsTheKey()
+    {
+        using var panel = await CreatePanelAsync("first");
+        var input = FindInputBox(panel);
+        var key = new KeyEventArgs(Keys.Up);
+
+        // Raised on the control itself, so the Designer's event wiring is covered too.
+        typeof(Control).GetMethod("OnKeyDown", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(input, [key]);
+
+        input.Text.Should().Be("first");
+        key.Handled.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task Up_AfterAFailedTurn_SkipsThePromptAlreadyPutBack()
+    {
+        using var panel = await CreatePanelAsync("first");
+        await SendAsync(panel, "fails");
+        var input = FindInputBox(panel);
+        input.Text.Should().Be("fails");
+
+        panel.TryRecallPrompt(Keys.Up);
+        input.Text.Should().Be("first");
+    }
+
+    [TestMethod]
     public async Task ResettingTheSessionMidRecall_DoesNotReachForPromptsThatAreGone()
     {
         using var panel = new ScriptChatPanel { ScriptTextProvider = () => "var x = 1;" };
@@ -150,7 +206,7 @@ public sealed class PromptRecallTests
         panel.AttachSession(session);
         await SendAsync(panel, "first");
         await SendAsync(panel, "second");
-        panel.TryRecallPrompt(Keys.Up);
+        panel.TryRecallPrompt(Keys.Up).Should().BeTrue();
 
         session.Reset();
 
