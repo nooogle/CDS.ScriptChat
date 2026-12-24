@@ -9,7 +9,7 @@ OpenCvSharp-specific; provider-agnostic (Claude/OpenAI/Grok via
 
 ## Read first
 
-`cds.scriptchat.design.md` (repo root) — architecture, decision log (D1–D25),
+`cds.scriptchat.design.md` (repo root) — architecture, decision log (D1–D30),
 use cases, and current status. Read it before writing code. Don't
 duplicate its content here; if a rule from there matters for every session,
 add a one-line pointer below instead of copying it in full.
@@ -18,9 +18,9 @@ Then the GitHub issues (`gh issue list`) for what is actually next.
 
 ## Hard rules
 
-- All WinForms UI is standard Designer classes (`.cs`/`.Designer.cs`/`.resx`,
+- In the WinForms package, all UI is standard Designer classes (`.cs`/`.Designer.cs`/`.resx`,
   `InitializeComponent()`), editable in the VS 2026 Designer. No code-only
-  layout. (D14)
+  layout. (D14, D26)
 - BYOK only. Never hardcode, log, or transmit an API key anywhere except the
   provider SDK call itself. No telemetry on prompt/response content. (D3)
 - Logging is MEL via `ILoggerFactory`. Every message, at every level, carries
@@ -42,10 +42,10 @@ Then the GitHub issues (`gh issue list`) for what is actually next.
 - Proposed code edits arrive only via the `propose_script_edit` /
   `propose_script_patch` tool calls and are shown as a diff, never auto-applied,
   never parsed out of markdown fences. (D5)
-- **Scope: C# script chat, nothing else.** Not a general in-app assistant, not
-  settings mutation, not MCP, not data review. All of those were considered and
-  parked on 2026-08-24 with the reasoning recorded — reopen by arguing against
-  D21, not by working around it. (D21)
+- **Scope: C# script chat plus images, nothing else.** Image analysis and generation
+  are allowed (planned, not built). The panel is always attached to a script. Not a
+  general in-app assistant, not settings mutation, not MCP, not data review — reopen
+  those by arguing against D21, not by working around it. (D21, D27)
 - Nothing *host*-specific ships in the library: no CDS.CSharpScripting2, no
   Scintilla, no OpenCvSharp, no assumption about the editor control — the script
   buffer is reached through host-supplied delegates. **Roslyn is the one
