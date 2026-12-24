@@ -42,7 +42,7 @@ conversation engine.
 
 MIT licensed.
 
-Full docs, a screenshot, and the design record: [GitHub repo](https://github.com/nooogle/CDS.ScriptChat.WinForms).
+Full docs, a screenshot, and the design record: [GitHub repo](https://github.com/nooogle/CDS.ScriptChat).
 
 ## Credits
 

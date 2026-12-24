@@ -14,9 +14,9 @@
 		<Company>Carpe Diem Systems</Company>
 		<Copyright>Copyright © 2026 Carpe Diem Systems</Copyright>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
-		<RepositoryUrl>https://github.com/nooogle/CDS.ScriptChat.WinForms</RepositoryUrl>
+		<RepositoryUrl>https://github.com/nooogle/CDS.ScriptChat</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
-		<PackageProjectUrl>https://github.com/nooogle/CDS.ScriptChat.WinForms</PackageProjectUrl>
+		<PackageProjectUrl>https://github.com/nooogle/CDS.ScriptChat</PackageProjectUrl>
 	</PropertyGroup>
 
 	<PropertyGroup>
