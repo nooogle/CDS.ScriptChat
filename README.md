@@ -64,6 +64,8 @@ does this symbol look like" against its own API surface.
   is ever awaiting a decision at a time — sending another message is disabled
   until the current one is accepted or rejected, so a proposal can't get
   silently buried by later chat.
+- **Recall earlier prompts** with Up and Down in the input box. History is the
+  current conversation only, and is never written to disk.
 - **Onboard a user's own API key** (BYOK) — provider/model choice, key entry,
   a "test connection" button, and per-user storage via Windows DPAPI.
 - **Drive more than one script from one panel**, via `ScriptChatHostPanel` —
