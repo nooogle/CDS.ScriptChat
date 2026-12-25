@@ -41,6 +41,18 @@ public partial class ScriptChatPanel : UserControl
     private int? _pendingTurnIndex;
 
     /// <summary>
+    /// Index into <see cref="ScriptChatSession.Turns"/> of the prompt Up/Down last recalled into
+    /// the input box, or <see langword="null"/> when the box holds the user's own text.
+    /// </summary>
+    private int? _recallIndex;
+
+    /// <summary>The prompt as recalled, so that an edit to it can be told apart.</summary>
+    private string _recalledText = string.Empty;
+
+    /// <summary>What the user had typed before recall began. Held in memory only (D17).</summary>
+    private string _recallDraft = string.Empty;
+
+    /// <summary>
     /// The chat client created by <see cref="Configure"/>, which this panel owns and must
     /// dispose. Null when the session came from <see cref="AttachSession"/>, where the caller
     /// keeps ownership.
@@ -196,6 +208,15 @@ public partial class ScriptChatPanel : UserControl
     public void AttachSession(ScriptChatSession? session)
     {
         _session = session;
+
+        // An unedited recalled prompt belongs to the previous conversation; what the user had
+        // typed is theirs, so it carries over as any other typed text does.
+        if (_recallIndex is not null && _inputTextBox.Text == _recalledText)
+        {
+            ShowInInputBox(_recallDraft);
+        }
+
+        ResetRecall();
         ClearTranscript();
 
         if (session is null)
@@ -270,6 +291,13 @@ public partial class ScriptChatPanel : UserControl
 
     private async void OnInputTextBoxKeyDown(object? sender, KeyEventArgs e)
     {
+        if (TryRecallPrompt(e.KeyData))
+        {
+            e.SuppressKeyPress = true;
+            e.Handled = true;
+            return;
+        }
+
         // Enter sends; Shift+Enter or Ctrl+Enter inserts a newline instead.
         if (e.KeyCode != Keys.Enter || e.Shift || e.Control)
         {
@@ -279,6 +307,114 @@ public partial class ScriptChatPanel : UserControl
         e.SuppressKeyPress = true;
         e.Handled = true;
         await SendCurrentInputAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Handles Up and Down in the input box: steps through this conversation's earlier prompts,
+    /// and past the newest one back to whatever the user had typed.
+    /// </summary>
+    /// <param name="keyData">The key pressed, including any modifiers.</param>
+    /// <returns>
+    /// <see langword="true"/> if the box's text was replaced; <see langword="false"/> if the key
+    /// should keep its normal meaning.
+    /// </returns>
+    /// <remarks>
+    /// Reads <see cref="ScriptChatSession.Turns"/> rather than keeping a history of its own, so
+    /// it can never disagree with the transcript and adds no store of prompts (D17).
+    /// </remarks>
+    internal bool TryRecallPrompt(Keys keyData)
+    {
+        if (_session is null || _turnInFlight || keyData is not (Keys.Up or Keys.Down))
+        {
+            return false;
+        }
+
+        var older = keyData == Keys.Up;
+        if (!IsCaretOnEdgeLine(first: older))
+        {
+            return false;
+        }
+
+        // An edited recall is the user's own text now, so it becomes the draft.
+        if (_recallIndex is not null && _inputTextBox.Text != _recalledText)
+        {
+            ResetRecall();
+        }
+
+        if (!older && _recallIndex is null)
+        {
+            return false;
+        }
+
+        var turns = _session.Turns;
+        var step = older ? -1 : 1;
+
+        // The host can reset the session underneath us, so never trust the index to be in range.
+        var start = Math.Min(_recallIndex ?? turns.Count, turns.Count);
+
+        for (var i = start + step; i >= 0 && i < turns.Count; i += step)
+        {
+            if (turns[i] is not { Role: ChatTurnRole.User, Text: { Length: > 0 } text })
+            {
+                continue;
+            }
+
+            // Skipping whatever is already showing covers repeated prompts, and the prompt a
+            // failed turn has just put back.
+            var prompt = text.ReplaceLineEndings();
+            if (prompt == _inputTextBox.Text)
+            {
+                continue;
+            }
+
+            if (_recallIndex is null)
+            {
+                _recallDraft = _inputTextBox.Text;
+            }
+
+            _recallIndex = i;
+            ShowInInputBox(prompt);
+            _recalledText = _inputTextBox.Text;
+            return true;
+        }
+
+        if (older)
+        {
+            return false;
+        }
+
+        var draft = _recallDraft;
+        ResetRecall();
+        ShowInInputBox(draft);
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the caret is on the first (or last) line as displayed, counting wrapped lines, so
+    /// the arrow keys still move around inside a longer prompt.
+    /// </summary>
+    private bool IsCaretOnEdgeLine(bool first)
+    {
+        var caret = first
+            ? _inputTextBox.SelectionStart
+            : _inputTextBox.SelectionStart + _inputTextBox.SelectionLength;
+        var edge = first ? 0 : _inputTextBox.TextLength;
+
+        return _inputTextBox.GetLineFromCharIndex(caret) == _inputTextBox.GetLineFromCharIndex(edge);
+    }
+
+    private void ShowInInputBox(string text)
+    {
+        _inputTextBox.Text = text;
+        _inputTextBox.SelectionStart = _inputTextBox.TextLength;
+        _inputTextBox.ScrollToCaret();
+    }
+
+    private void ResetRecall()
+    {
+        _recallIndex = null;
+        _recalledText = string.Empty;
+        _recallDraft = string.Empty;
     }
 
     internal async Task SendCurrentInputAsync()
@@ -302,6 +438,7 @@ public partial class ScriptChatPanel : UserControl
 
         _turnInFlight = true;
         _inputTextBox.Clear();
+        ResetRecall();
         UpdateEnabledState();
         SetStatus("Thinking…");
 
