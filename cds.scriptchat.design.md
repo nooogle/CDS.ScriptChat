@@ -19,9 +19,7 @@ and Fable.
 
 - **Next: Avalonia panel, then images** (planned 2026-12-24, D26–D30). See
   "Milestones 3–7" below for the order and the open questions.
-- **Milestone 3** (rename to `CDS.ScriptChat`) — **renamed 2026-12-24, one check
-  outstanding**: the NuGet trusted-publishing policy must be confirmed to name the
-  new repo before the next release.
+- **Milestone 3** (rename to `CDS.ScriptChat`) — **complete** (2026-12-25).
 - **Scope was narrowed on 2026-08-24 (D21): C# script chat, nothing else.**
   *(Relaxed for images only on 2026-12-24 — D27.)*
   Planning had drifted toward a general in-app assistant — chat with no script,
@@ -224,7 +222,7 @@ app can use whichever fits its own project layout better.
 | D23 | **`ScriptChatHostPanel` is the control an adopter drops in; `ScriptChatPanel` is the inner one.** Not a new control, a decision about which is the documented entry point. It fell out of building the easy path: the settings button, and therefore `SettingsRequested`, exists only on the host panel, so `UseStoredKey` and `AddScript` can only hang off it — and a single-script host is served perfectly well by a host panel with one target. The adopter-facing surface is now three calls, two of which are usually all that is needed: `AddScript(name, read, write, api)` per script, `UseStoredKey(applicationName)` once, and `LoggerFactory` if the host wants instrumentation. Two supporting decisions: **one `Type` drives both the orientation index and `lookup_symbol`** (via `ScriptChatSessionOptions.ForHostApi`), making structural the invariant the Playground previously maintained by hand — its shared `ComponentTypes` list existed so "what a model is told exists and what it can ask about cannot come apart"; and **wiring order no longer matters** — `SetTargets` previously created no sessions, so calling it after `Configure` left every target dead, and both it and `AddScript` now create sessions whenever a client already exists. `ScriptChatTarget`'s `Func<ScriptChatSessionOptions>` factory is retained but demoted: it exists for a host whose orientation must be captured when a conversation starts (the Playground's counterpart-script snapshot), and is no longer the shape every adopter meets first. |
 | D24 | **Two packages, `CDS.ScriptChat.Core` and `CDS.ScriptChat.WinForms`, always released together on one MinVer version.** Reaffirmed 2026-08-24 after explicitly considering a merge. The case for merging: nobody installs Core directly — every consumer references `CDS.ScriptChat.WinForms` and gets Core transitively — so the split is invisible at install time. Rejected because the cost is real (moving ~26 files, a namespace choice that either confuses or breaks every consumer's `using CDS.ScriptChat.Core;`, retargeting `Core.Tests` to `net10.0-windows`, reworking `release.yml`, deprecating a live nuget.org package) and the gain is one fewer package name. The split also earns its keep as a fence: Core cannot reference WinForms, so engine logic cannot drift into the panel. Revisit only if a headless, console or non-WinForms consumer appears. "Room for a future WPF/Avalonia panel" is *not* the reason — rejected as speculative. *(Becomes three packages under D26, still released together on one version. The condition it set for revisiting, a real non-WinForms consumer, has now been met.)* |
 | D25 | **The settings panel's model picker shows the provider's live model list, newest first** (2026-11-18). A compiled-in list went stale with every model release. `ScriptChatModelCatalog` asks Claude (`GET /v1/models`) and OpenAI (`GET /v1/models`) through their own SDKs once a key is present, sorted by release date; it and `ScriptChatClientFactory` are now the only provider-aware code (amends D2). `ScriptChatModels` stays as the fallback (no key, fetch failed, Grok) and as the source of the *default*, which is deliberately not "newest" — that would make whatever shipped last, possibly a Haiku, the default. OpenAI's list covers every modality and does not say which models chat, so `IsOpenAIChatModel` filters by name; that filter is the part of this that will need maintenance. Grok is not fetched: it is not wired (D20 in spirit). Lists are held in memory per panel, never on disk; the key goes only to the provider SDK call (D3). |
-| D26 | **The Avalonia panel lives in this repo, renamed `CDS.ScriptChat`, as a third package `CDS.ScriptChat.Avalonia`** (2026-12-24). All three packages release together on one MinVer version. Core already targets plain `net10.0` with no UI dependency, and CDS.CSharpScripting2 already ships WinForms and Avalonia editors from one repo. A separate repo was rejected because every Core change would have to be published before the Avalonia side could use it, and the image work changes Core. Package IDs do not change. First real host: the OpenCvSharp Playground, which is being ported from WinForms to Avalonia. |
+| D26 | **The Avalonia panel lives in this repo, renamed `CDS.ScriptChat`, as a third package `CDS.ScriptChat.Avalonia`** (2026-12-24). All three packages release together on one MinVer version. Core already targets plain `net10.0` with no UI dependency, and CDS.CSharpScripting2 already ships WinForms and Avalonia editors from one repo. A separate repo was rejected because every Core change would have to be published before the Avalonia side could use it, and the image work changes Core. Package IDs do not change. First real host: the OpenCvSharp Playground, which is being ported from WinForms to Avalonia. *(Corrected 2026-12-25: it will be a new app, `CDS.OpenCvSharp5Playground`; the WinForms Playground stays.)* |
 | D27 | **Scope is now C# script chat plus images** (2026-12-24, Jon; relaxes D21). Image analysis and image generation are allowed, whether or not a given question refers to the script. The panel is still always attached to a script: chat with no script, settings query and mutation, MCP and data review remain out for D21's reasons. The motivating case is the Playground: ask for an image, then process it with a script. |
 | D28 | **Panel behaviour moves into Core and each UI package is a thin view over it; this ships as a breaking 2.0** (2026-12-24). Send, accept/reject, session switching and settings logic would otherwise be written and fixed twice. Public types such as `IApiKeyStore` move from the WinForms namespace into Core. The only known consumer is the Playground. Message and turn types are made extensible in the same release so that images do not force a 3.0. |
 | D29 | **The first Avalonia release supports saved API keys on Windows and macOS** (2026-12-24). Windows keeps DPAPI with the same file location and entropy, so a ported app still finds its users' existing keys. macOS uses Keychain through its native API, never the `security` command-line tool, because a key passed as an argument can be visible to other processes (D3). Linux has no built-in store: the host supplies an `IApiKeyStore`, or the key lasts for the session. |
@@ -412,9 +410,20 @@ in `ScriptChatClientFactory` so it constructs a real `IChatClient` instead of th
 
 Planned 2026-12-24. Work in this order, never more than one milestone per session.
 
-**Dependency not yet reconciled:** the OpenCvSharp Playground's own Avalonia port plan
-exists but was not available when this was written. Compare the two before starting
-milestone 4, particularly timing, supported platforms and how it displays images.
+**Playground dependency reconciled (2026-12-25).** There is no port of the existing
+Playground. The first Avalonia host will be a new app in a new repo,
+`CDS.OpenCvSharp5Playground`, not yet designed. What is known comes from the design doc
+in `CDS.ImageDisplay.Avalonia`, whose image panel that app will use:
+
+- **Timing:** no conflict. The image panel must reach `0.x` packages before the app can
+  start, so milestones 4 and 5 are not holding it up. The sample app proves the panel first.
+- **Platforms:** it targets macOS, Windows and Linux; milestone 5 is only accepted on
+  Windows and macOS. Linux has no built-in key store (D29), so that app must supply an
+  `IApiKeyStore` there or ask for the key each session.
+- **Images:** no conflict. The panel takes an Avalonia `Bitmap`, which can be decoded from
+  the bytes milestone 7 hands over, and can export its image for milestone 6.
+- **Existing Playground:** stays on WinForms, so it is the host that has to take the
+  breaking 2.0, or remain on 1.x.
 
 ### Milestone 3 — rename the repo (D26)
 
@@ -423,8 +432,8 @@ milestone 4, particularly timing, supported platforms and how it displays images
 - Update package URLs, solution name, README, badges, `repos.json` in the parent repo,
   and local clones.
 - **Done when** CI passes under the new name and the publishing policy is confirmed.
-- **Status (2026-12-24):** renamed (#77) and CI passes. The publishing policy is still
-  to be confirmed on nuget.org.
+- **Status: complete (2026-12-25).** Renamed (#77), CI passes, and a new publishing
+  policy names `CDS.ScriptChat`. The next release will be the first to use it.
 
 ### Milestone 4 — shared behaviour in Core (D28)
 
