@@ -54,14 +54,33 @@ internal sealed class Canary : IDisposable
     }
 }
 
-/// <summary>Counts outgoing requests, connections and name look-ups anywhere in the process.</summary>
+/// <summary>Records outgoing requests, connections and name look-ups anywhere in the process.</summary>
 internal sealed class NetworkEvents : EventListener
 {
-    private int _count;
+    // Created on first use, because the base constructor can raise events before this class's own
+    // fields have been set.
+    private ConcurrentQueue<string>? _seen;
 
-    public int Count => _count;
+    /// <summary>Gets what was seen, each with where it was going.</summary>
+    public IReadOnlyCollection<string> Seen => Events;
 
-    public void Reset() => _count = 0;
+    private ConcurrentQueue<string> Events =>
+        LazyInitializer.EnsureInitialized(ref _seen, () => new ConcurrentQueue<string>());
+
+    public void Reset() => Events.Clear();
+
+    /// <summary>
+    /// Waits for requests still under way to finish. The whole process is watched, so they would
+    /// otherwise be counted against the next test.
+    /// </summary>
+    public async Task WaitUntilQuietAsync()
+    {
+        for (var seen = -1; seen != Seen.Count;)
+        {
+            seen = Seen.Count;
+            await Task.Delay(500);
+        }
+    }
 
     protected override void OnEventSourceCreated(EventSource eventSource)
     {
@@ -75,7 +94,7 @@ internal sealed class NetworkEvents : EventListener
     {
         if (eventData.EventName is "RequestStart" or "ConnectStart" or "ResolutionStart")
         {
-            Interlocked.Increment(ref _count);
+            Events.Enqueue($"{eventData.EventName} {string.Join(' ', eventData.Payload ?? (IEnumerable<object?>)[])}");
         }
     }
 }
@@ -132,7 +151,15 @@ internal static class HostileReply
     /// <summary>Gets one opaque pixel.</summary>
     public static byte[] Png { get; } = Convert.FromBase64String(PngText);
 
-    public static string Build(string origin, string file) => $"""
+    /// <summary>
+    /// Everything, including a link MarkView turns into a thumbnail from YouTube. Never give it to
+    /// a viewer without our settings: the tests must not contact anyone.
+    /// </summary>
+    public static string Build(string origin, string file) =>
+        "![yt](https://youtu.be/dQw4w9WgXcQ)\n\n" + BuildLocal(origin, file);
+
+    /// <summary>Only what this machine can answer.</summary>
+    public static string BuildLocal(string origin, string file) => $"""
         ![a]({origin}/md.png) ![b][ref] [![c]({origin}/linked.png)](https://example.com/)
 
         <img src="{origin}/html.png"> <picture><source srcset="{origin}/src.png"><img src="{origin}/pic.png"></picture>
@@ -144,8 +171,6 @@ internal static class HostileReply
         ![svg]({origin}/x.svg) ![theme]({origin}/t.png#gh-light-mode-only) ![sized]({origin}/s.png =40x40)
 
         ![local]({new Uri(file).AbsoluteUri}) ![rooted]({file.Replace('\\', '/')}) ![data](data:image/png;base64,{PngText})
-
-        ![yt](https://youtu.be/dQw4w9WgXcQ)
 
         | ![cell]({origin}/cell.png) | b |
         |---|---|

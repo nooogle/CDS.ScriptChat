@@ -45,11 +45,12 @@ public sealed class ReplyPrivacyTests
         using var network = new NetworkEvents();
         MarkdownViewerDefaults.ClearImageCache();
 
-        var viewer = new MarkdownViewer { Markdown = HostileReply.Build(server.Origin, _file) };
+        var viewer = new MarkdownViewer { Markdown = HostileReply.BuildLocal(server.Origin, _file) };
         var window = Ui.Show(viewer, height: 1200);
-        await Ui.WaitUntilAsync(() => !server.Requests.IsEmpty && network.Count > 0 && ImagesDrawn(viewer) > 0);
+        await Ui.WaitUntilAsync(() => !server.Requests.IsEmpty && network.Seen.Count > 0 && ImagesDrawn(viewer) > 0);
 
         window.Close();
+        await network.WaitUntilQuietAsync();
     });
 
     [TestMethod]
@@ -81,7 +82,7 @@ public sealed class ReplyPrivacyTests
 
         host.Registered.Should().Be(hostUndoesTheSettings);
         server.Requests.Should().BeEmpty();
-        network.Count.Should().Be(0);
+        network.Seen.Should().BeEmpty();
         ImagesDrawn(harness.Panel).Should().Be(0);
         links.Should().BeEmpty();
 
