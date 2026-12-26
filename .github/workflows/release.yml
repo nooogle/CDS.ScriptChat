@@ -44,11 +44,17 @@ jobs:
       - name: Test CDS.ScriptChat.WinForms.Tests
         run: dotnet run --project tests/CDS.ScriptChat.WinForms.Tests/CDS.ScriptChat.WinForms.Tests.csproj --no-build --configuration Release -- --report-trx --results-directory TestResults
 
+      - name: Test CDS.ScriptChat.Avalonia.Tests
+        run: dotnet run --project tests/CDS.ScriptChat.Avalonia.Tests/CDS.ScriptChat.Avalonia.Tests.csproj --no-build --configuration Release -- --report-trx --results-directory TestResults
+
       - name: Pack CDS.ScriptChat.Core
         run: dotnet pack src/CDS.ScriptChat.Core/CDS.ScriptChat.Core.csproj --no-build --configuration Release --output ./artifacts
 
       - name: Pack CDS.ScriptChat.WinForms
         run: dotnet pack src/CDS.ScriptChat.WinForms/CDS.ScriptChat.WinForms.csproj --no-build --configuration Release --output ./artifacts
+
+      - name: Pack CDS.ScriptChat.Avalonia
+        run: dotnet pack src/CDS.ScriptChat.Avalonia/CDS.ScriptChat.Avalonia.csproj --no-build --configuration Release --output ./artifacts
 
       - name: Generate SBOMs
         run: |
@@ -57,13 +63,14 @@ jobs:
           # dotnet-CycloneDX inspects the dependency graph, not the MinVer-computed
           # package version, and defaults metadata.component.version to 0.0.0 unless
           # told otherwise — pull the real version back out of the .nupkg filename.
-          # Anchored regex avoids CDS.ScriptChat.Core's filename prefix-matching
-          # CDS.ScriptChat.WinForms's (and vice versa).
+          # Anchored regex avoids one package's filename prefix-matching another's.
           $coreVersion = (Get-ChildItem -Path ./artifacts -Filter "*.nupkg" | Where-Object { $_.BaseName -match '^CDS\.ScriptChat\.Core\.\d' } | Select-Object -First 1).BaseName.Substring('CDS.ScriptChat.Core.'.Length)
           $winFormsVersion = (Get-ChildItem -Path ./artifacts -Filter "*.nupkg" | Where-Object { $_.BaseName -match '^CDS\.ScriptChat\.WinForms\.\d' } | Select-Object -First 1).BaseName.Substring('CDS.ScriptChat.WinForms.'.Length)
+          $avaloniaVersion = (Get-ChildItem -Path ./artifacts -Filter "*.nupkg" | Where-Object { $_.BaseName -match '^CDS\.ScriptChat\.Avalonia\.\d' } | Select-Object -First 1).BaseName.Substring('CDS.ScriptChat.Avalonia.'.Length)
 
           dotnet-CycloneDX src/CDS.ScriptChat.Core/CDS.ScriptChat.Core.csproj -o ./artifacts -F json -fn bom-CDS.ScriptChat.Core.json -sv $coreVersion
           dotnet-CycloneDX src/CDS.ScriptChat.WinForms/CDS.ScriptChat.WinForms.csproj -o ./artifacts -F json -fn bom-CDS.ScriptChat.WinForms.json -sv $winFormsVersion
+          dotnet-CycloneDX src/CDS.ScriptChat.Avalonia/CDS.ScriptChat.Avalonia.csproj -o ./artifacts -F json -fn bom-CDS.ScriptChat.Avalonia.json -sv $avaloniaVersion
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -81,6 +88,12 @@ jobs:
         with:
           subject-path: ./artifacts/CDS.ScriptChat.WinForms.*.nupkg
           sbom-path: ./artifacts/bom-CDS.ScriptChat.WinForms.json
+
+      - name: Attest SBOM — CDS.ScriptChat.Avalonia
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ./artifacts/CDS.ScriptChat.Avalonia.*.nupkg
+          sbom-path: ./artifacts/bom-CDS.ScriptChat.Avalonia.json
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4

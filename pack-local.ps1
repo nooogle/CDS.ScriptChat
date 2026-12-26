@@ -33,7 +33,8 @@
     Setup, once per machine:
         dotnet nuget add source C:\dev\localfeed -n cds-local
 
-    Then in the consuming app, either pin the released version:
+    Then in the consuming app (CDS.ScriptChat.Avalonia works the same way), either pin
+    the released version:
         <PackageReference Include="CDS.ScriptChat.WinForms" Version="1.0.0" />
 
     ...or float, to pick up the newest local build on every restore:

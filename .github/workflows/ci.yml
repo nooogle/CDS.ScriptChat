@@ -41,6 +41,9 @@ jobs:
       - name: Test CDS.ScriptChat.WinForms.Tests
         run: dotnet run --project tests/CDS.ScriptChat.WinForms.Tests/CDS.ScriptChat.WinForms.Tests.csproj --no-build --configuration Release -- --report-trx --results-directory TestResults
 
+      - name: Test CDS.ScriptChat.Avalonia.Tests
+        run: dotnet run --project tests/CDS.ScriptChat.Avalonia.Tests/CDS.ScriptChat.Avalonia.Tests.csproj --no-build --configuration Release -- --report-trx --results-directory TestResults
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -48,8 +51,8 @@ jobs:
           name: test-results
           path: TestResults/**/*.trx
 
-  core-macos:
-    name: Core on macOS
+  macos:
+    name: Core and Avalonia on macOS
     runs-on: macos-latest
 
     steps:
@@ -68,6 +71,9 @@ jobs:
 
       - name: Test CDS.ScriptChat.Core.Tests
         run: dotnet run --project tests/CDS.ScriptChat.Core.Tests/CDS.ScriptChat.Core.Tests.csproj --no-build --configuration Release -- --report-trx --results-directory TestResults
+
+      - name: Test CDS.ScriptChat.Avalonia.Tests
+        run: dotnet run --project tests/CDS.ScriptChat.Avalonia.Tests/CDS.ScriptChat.Avalonia.Tests.csproj --no-build --configuration Release -- --report-trx --results-directory TestResults
 
       - name: Upload test results
         if: always()

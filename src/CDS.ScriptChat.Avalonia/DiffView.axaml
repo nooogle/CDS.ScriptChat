@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="using:CDS.ScriptChat.Core"
+             xmlns:local="using:CDS.ScriptChat.Avalonia"
+             x:Class="CDS.ScriptChat.Avalonia.DiffView"
+             x:ClassModifier="internal"
+             x:Name="_self">
+
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <!-- One height for the stripes and the text over them, which is what keeps them in step. -->
+      <x:Double x:Key="DiffLineHeight">18</x:Double>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="DiffAdded" Color="#DFF5E2" />
+          <SolidColorBrush x:Key="DiffRemoved" Color="#FFE2E2" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="DiffAdded" Color="#1E4429" />
+          <SolidColorBrush x:Key="DiffRemoved" Color="#5A2327" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="Border.stripe">
+      <Setter Property="Height" Value="{StaticResource DiffLineHeight}" />
+    </Style>
+    <Style Selector="Border.added">
+      <Setter Property="Background" Value="{DynamicResource DiffAdded}" />
+    </Style>
+    <Style Selector="Border.removed">
+      <Setter Property="Background" Value="{DynamicResource DiffRemoved}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border BorderBrush="#60808080" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+    <local:SidewaysPanel>
+      <local:SidewaysPanel.ScrolledContent>
+        <Panel Margin="0,4">
+          <ItemsControl ItemsSource="{Binding #_self.Lines}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="core:ScriptDiffLine">
+                <Border Classes="stripe"
+                        Classes.added="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static core:ScriptDiffLineKind.Added}}"
+                        Classes.removed="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static core:ScriptDiffLineKind.Removed}}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <!-- One block for the whole diff, so that several lines can be selected and copied. -->
+          <SelectableTextBlock x:Name="_text"
+                               Text="{Binding #_self.DiffText}"
+                               Padding="8,0"
+                               TextWrapping="NoWrap"
+                               LineHeight="{StaticResource DiffLineHeight}"
+                               FontSize="12.5"
+                               FontFamily="Cascadia Mono, SF Mono, Menlo, Consolas, monospace" />
+        </Panel>
+      </local:SidewaysPanel.ScrolledContent>
+    </local:SidewaysPanel>
+  </Border>
+</UserControl>

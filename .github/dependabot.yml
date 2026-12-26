@@ -25,6 +25,9 @@ updates:
       # as individual PRs. dependabot-automerge.yml auto-merges minor/patch.
       nuget-minor-patch:
         patterns: [ "*" ]
+        # Reviewed by hand, in a PR of its own: our privacy settings depend on how this
+        # version behaves (D32). dependabot-automerge.yml skips it too.
+        exclude-patterns: [ "MarkView.Avalonia" ]
         update-types: [ "minor", "patch" ]
 
       # Security updates are grouped regardless of semver so fixes land fast.
@@ -34,6 +37,7 @@ updates:
       nuget-security:
         applies-to: security-updates
         patterns: [ "*" ]
+        exclude-patterns: [ "MarkView.Avalonia" ]
 
   - package-ecosystem: "github-actions"
     directory: "/"

@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:core="using:CDS.ScriptChat.Core"
+             xmlns:local="using:CDS.ScriptChat.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="420" d:DesignHeight="560"
+             x:Class="CDS.ScriptChat.Avalonia.ScriptChatPanel">
+
+  <!-- Carried by the panel so that a host does not have to edit its App.axaml. -->
+  <UserControl.Styles>
+    <StyleInclude Source="avares://MarkView.Avalonia/Themes/MarkdownTheme.axaml" />
+    <StyleInclude Source="avares://MarkView.Avalonia/Themes/ChatTheme.axaml" />
+  </UserControl.Styles>
+
+  <!-- The controller is the grid's DataContext and not the panel's, which belongs to the host. -->
+  <Grid x:Name="_root" x:DataType="core:ScriptChatController" RowDefinitions="*,Auto,Auto,Auto">
+    <Border BorderBrush="#60808080" BorderThickness="1">
+      <ScrollViewer x:Name="_scroller" ScrollChanged="OnTranscriptScrollChanged">
+        <ItemsControl x:Name="_transcript"
+                      ItemsSource="{Binding Transcript}"
+                      Margin="10"
+                      AutomationProperties.Name="Conversation">
+          <!-- Every turn is built: virtualising loses a selection when it scrolls away (D32). -->
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="core:ChatTranscriptEntry">
+              <local:TranscriptEntryView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+      <Button x:Name="_acceptButton" Content="Accept edit" IsEnabled="{Binding CanDecide}" Click="OnAcceptButtonClick" />
+      <Button x:Name="_rejectButton" Content="Reject edit" IsEnabled="{Binding CanDecide}" Click="OnRejectButtonClick" />
+    </StackPanel>
+
+    <TextBlock x:Name="_statusText"
+               Grid.Row="2"
+               Text="{Binding StatusText}"
+               Opacity="0.75"
+               Margin="0,6"
+               TextWrapping="Wrap"
+               AutomationProperties.LiveSetting="Polite" />
+
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+      <TextBox x:Name="_inputTextBox"
+               Text="{Binding InputText, Mode=TwoWay}"
+               IsEnabled="{Binding CanSend}"
+               PlaceholderText="Ask about the script, or describe a change…"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               MinHeight="52"
+               MaxHeight="160"
+               AutomationProperties.Name="Message"
+               KeyDown="OnInputKeyNotUsed"
+               TemplateApplied="OnInputTemplateApplied"
+               PastingFromClipboard="OnInputPasting" />
+      <Button x:Name="_sendButton"
+              Grid.Column="1"
+              Content="Send"
+              IsEnabled="{Binding CanSend}"
+              VerticalAlignment="Stretch"
+              VerticalContentAlignment="Center"
+              Click="OnSendButtonClick" />
+    </Grid>
+  </Grid>
+</UserControl>

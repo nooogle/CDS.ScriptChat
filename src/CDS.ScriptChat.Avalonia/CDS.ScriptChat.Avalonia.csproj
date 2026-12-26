@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+
+		<!-- Package -->
+		<IsPackable>true</IsPackable>
+		<Title>CDS ScriptChat Avalonia</Title>
+		<Description>Avalonia script+chat panel for the CDS.ScriptChat library. Host-agnostic: the script buffer is reached through caller-supplied delegates, with no dependency on any specific editor control.</Description>
+		<PackageTags>ai;chat;scripting;avalonia;claude;llm</PackageTags>
+		<PackageReadmeFile>readme.md</PackageReadmeFile>
+		<PackageIcon>icon.png</PackageIcon>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Include="readme.md" Pack="true" PackagePath="\" />
+		<!-- Shared across the packages. Flaticon licence requires attribution —
+		     it lives in readme.md and assets\readme.md. -->
+		<None Include="..\..\assets\icon.png" Pack="true" PackagePath="\" Visible="false" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Avalonia" />
+		<!-- D32. Markdig comes with it and is deliberately not listed in Directory.Packages.props:
+		     transitive pinning would then move the WinForms package to MarkView's version. -->
+		<PackageReference Include="MarkView.Avalonia" />
+		<!-- Referenced directly because ILoggerFactory is part of the panel's public API. -->
+		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\CDS.ScriptChat.Core\CDS.ScriptChat.Core.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="CDS.ScriptChat.Avalonia.Tests" />
+	</ItemGroup>
+
+</Project>

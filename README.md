@@ -74,13 +74,14 @@ does this symbol look like" against its own API surface.
 
 ## Packages
 
-This repository ships two NuGet packages, split so nothing AI/provider-related
-ever leans on WinForms:
+This repository ships three NuGet packages, split so nothing AI/provider-related
+ever leans on a UI framework:
 
 | Package | What it is |
 |---|---|
 | [`CDS.ScriptChat.Core`](src/CDS.ScriptChat.Core/readme.md) | The provider-agnostic conversation engine, the panel behaviour every UI shares, key storage, and Roslyn-backed symbol lookup so the assistant answers from your real API. Built on `Microsoft.Extensions.AI.IChatClient`; no WinForms. |
 | [`CDS.ScriptChat.WinForms`](src/CDS.ScriptChat.WinForms/readme.md) | The ready-made WinForms UI: chat panel, settings panel and dialogue. |
+| [`CDS.ScriptChat.Avalonia`](src/CDS.ScriptChat.Avalonia/readme.md) | The Avalonia chat panel, for Windows and macOS. Coming in 2.0; settings and host panels to follow. |
 
 Each package's own readme (linked above) is what nuget.org shows — kept short
 and focused on that one package. This document is the wider picture: what the
