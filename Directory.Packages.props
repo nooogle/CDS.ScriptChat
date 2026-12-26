@@ -7,10 +7,18 @@
 
 	<ItemGroup>
 		<PackageVersion Include="Anthropic" Version="13.23.0" />
+		<PackageVersion Include="Avalonia" Version="12.2.2" />
+		<PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+		<PackageVersion Include="Avalonia.Headless" Version="12.2.2" />
+		<PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+		<PackageVersion Include="Avalonia.Themes.Fluent2" Version="12.2.2" />
 		<PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
 		<PackageVersion Include="CDS.Markdown.Lite" Version="1.5.7" />
 		<PackageVersion Include="FlaUI.Core" Version="5.0.0" />
 		<PackageVersion Include="FlaUI.UIA3" Version="5.0.0" />
+		<!-- Exact, because our privacy settings depend on how this version behaves (D32). Upgrade it by
+		     hand, and only with CDS.ScriptChat.Avalonia.Tests passing. -->
+		<PackageVersion Include="MarkView.Avalonia" Version="[12.5.1]" />
 		<PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
 		<PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="5.13.0" />
 		<PackageVersion Include="Microsoft.Extensions.AI" Version="10.11.1" />

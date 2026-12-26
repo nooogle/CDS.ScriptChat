@@ -11,10 +11,12 @@
     <File Path="README.md" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/CDS.ScriptChat.Avalonia/CDS.ScriptChat.Avalonia.csproj" />
     <Project Path="src/CDS.ScriptChat.Core/CDS.ScriptChat.Core.csproj" />
     <Project Path="src/CDS.ScriptChat.WinForms/CDS.ScriptChat.WinForms.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/CDS.ScriptChat.Avalonia.Tests/CDS.ScriptChat.Avalonia.Tests.csproj" />
     <Project Path="tests/CDS.ScriptChat.Core.Tests/CDS.ScriptChat.Core.Tests.csproj" />
     <Project Path="tests/CDS.ScriptChat.WinForms.Tests/CDS.ScriptChat.WinForms.Tests.csproj" />
     <Project Path="tests/CDS.ScriptChat.WinForms.UITests/CDS.ScriptChat.WinForms.UITests.csproj" />

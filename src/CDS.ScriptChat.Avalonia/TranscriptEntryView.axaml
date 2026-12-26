@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="using:CDS.ScriptChat.Core"
+             xmlns:local="using:CDS.ScriptChat.Avalonia"
+             x:Class="CDS.ScriptChat.Avalonia.TranscriptEntryView"
+             x:ClassModifier="internal"
+             x:DataType="core:ChatTranscriptEntry">
+
+  <StackPanel Spacing="6" Margin="0,0,0,16">
+    <SelectableTextBlock x:Name="_caption" Text="{Binding Caption}" FontWeight="Bold" TextWrapping="Wrap" />
+    <ContentControl x:Name="_replyHost" IsVisible="False" />
+    <TextBlock x:Name="_nothingChanged"
+               Text="(The proposal is identical to the current script.)"
+               IsVisible="{Binding ProposalChangesNothing}"
+               FontStyle="Italic"
+               TextWrapping="Wrap" />
+    <ItemsControl ItemsSource="{Binding DiffBlocks}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <local:DiffView Lines="{Binding}" Margin="0,0,0,6" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

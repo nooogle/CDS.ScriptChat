@@ -1,6 +1,0 @@
-<Project>
-  <!-- Stops the root file applying, so the trial's packages never reach the shipped projects. -->
-  <PropertyGroup>
-    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
-  </PropertyGroup>
-</Project>
