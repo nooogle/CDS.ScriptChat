@@ -2,8 +2,9 @@
 
 ## Project
 
-CDS.ScriptChat — a reusable script+chat panel library for .NET/WinForms host
-apps (Fable, the OpenCvSharp Playground, potentially GroundTruth). Not
+CDS.ScriptChat — a reusable script+chat panel library for .NET desktop host
+apps, with WinForms and Avalonia panels (Fable, the OpenCvSharp Playground,
+potentially GroundTruth). Not
 OpenCvSharp-specific; provider-agnostic (Claude/OpenAI/Grok via
 `Microsoft.Extensions.AI.IChatClient`).
 
@@ -20,14 +21,16 @@ Then the GitHub issues (`gh issue list`) for what is actually next.
 
 - In the WinForms package, all UI is standard Designer classes (`.cs`/`.Designer.cs`/`.resx`,
   `InitializeComponent()`), editable in the VS 2026 Designer. No code-only
-  layout. (D14, D26)
+  layout. In the Avalonia package it is XAML with compiled bindings. (D14, D26)
 - Panel behaviour goes in the Core controllers. A UI package only draws, and handles keys
   and focus. It must not use Core internals. (D28, D31)
 - BYOK only. Never hardcode, log, or transmit an API key anywhere except the
   provider SDK call itself. No telemetry on prompt/response content. (D3)
 - Logging is MEL via `ILoggerFactory`. Every message, at every level, carries
-  only structure (lengths, counts, timings, IDs). API keys at no level. New log
-  messages go in `ScriptChatLog`, not inline. (D16)
+  only structure (lengths, counts, timings, IDs). API keys at no level. Log messages
+  are never inline: each package has one internal log class, with its own event ID band
+  (`ScriptChatLog` in Core, `ScriptChatAvaloniaLog` in Avalonia). Do not attach an
+  exception whose message can hold content, such as a URL from a reply. (D16)
 - **No content-bearing log message, cache, telemetry report, or diagnostic
   artifact may exist anywhere in this library or its samples, at any level —
   removed outright, never just gated behind an opt-in flag or a default.**
@@ -58,9 +61,9 @@ Then the GitHub issues (`gh issue list`) for what is actually next.
   `ISymbolLookupProvider` stays public for a host with its own engine. (D15, D22)
 - A tool is advertised to the model only when this host can actually answer it.
   A tool that always fails is worse than an absent one. (D20)
-- One milestone per session. Stay inside the current milestone's scope as
-  stated in cds.scriptchat.design.md — don't implement later-milestone use
-  cases opportunistically.
+- One milestone per session, or one step where the design doc splits a milestone into
+  steps. Stay inside its scope as stated in cds.scriptchat.design.md — don't implement
+  later work opportunistically.
 - British English in comments and docs.
 
 ## When in doubt
