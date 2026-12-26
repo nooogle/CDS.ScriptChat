@@ -9,7 +9,7 @@ OpenCvSharp-specific; provider-agnostic (Claude/OpenAI/Grok via
 
 ## Read first
 
-`cds.scriptchat.design.md` (repo root) — architecture, decision log (D1–D31),
+`cds.scriptchat.design.md` (repo root) — architecture, decision log (D1–D33),
 use cases, and current status. Read it before writing code. Don't
 duplicate its content here; if a rule from there matters for every session,
 add a one-line pointer below instead of copying it in full.
@@ -41,6 +41,8 @@ Then the GitHub issues (`gh issue list`) for what is actually next.
   own `Trace`-level content logging, not just this library's own messages.
   Before adding any new logging, caching, or diagnostics — here or in any
   future feature — check it against this rule. (D17)
+- In the Avalonia package, Markdown viewers are created in one place with the privacy settings
+  in D32, and Avalonia's own log is filtered. (D32, D33)
 - Proposed code edits arrive only via the `propose_script_edit` /
   `propose_script_patch` tool calls and are shown as a diff, never auto-applied,
   never parsed out of markdown fences. (D5)

@@ -17,7 +17,7 @@ and Fable.
 
 ## Status
 
-- **Next: Avalonia panel, then images** (planned 2026-12-24, D26–D30). See
+- **Next: Avalonia panel, then images** (planned 2026-12-24, D26–D33). See
   "Milestones 3–7" below for the order and the open questions.
 - **Milestone 4** (shared behaviour in Core) — **code complete** (2026-12-26), D31. Not
   published: 2.0 waits for milestone 5 to prove the API.
@@ -229,8 +229,9 @@ app can use whichever fits its own project layout better.
 | D28 | **Panel behaviour moves into Core and each UI package is a thin view over it; this ships as a breaking 2.0** (2026-12-24). Send, accept/reject, session switching and settings logic would otherwise be written and fixed twice. Public types such as `IApiKeyStore` move from the WinForms namespace into Core. The only known consumer is the Playground. Message and turn types are made extensible in the same release so that images do not force a 3.0. |
 | D29 | **The first Avalonia release supports saved API keys on Windows and macOS** (2026-12-24). Windows keeps DPAPI with the same file location and entropy, so a ported app still finds its users' existing keys. macOS uses Keychain through its native API, never the `security` command-line tool, because a key passed as an argument can be visible to other processes (D3). Linux has no built-in store: the host supplies an `IApiKeyStore`, or the key lasts for the session. |
 | D30 | **Images follow the same rules as scripts** (2026-12-24). They are content, so never logged, cached or written to disk by the library (D17); logs may carry only counts, byte lengths and media types. A generated image reaches the host only when the user chooses to use it, through a host-supplied callback (D5 in spirit). Generation has its own provider and key configuration, because the chat provider may not offer it, and is advertised to the model only when configured (D20). Core supports images for every panel; Avalonia gets the UI first, and WinForms when a host asks. |
-
 | D31 | **The shared behaviour is three public controllers in Core: `ScriptChatController`, `ScriptChatHostController` and `ScriptChatSettingsController`** (2026-12-26). They use plain `INotifyPropertyChanged` and an observable transcript, with no MVVM package. Public rather than internal because the packages can be installed at different versions, and a UI package that relied on Core's internals would then fail at run time; `InternalsVisibleTo` is for test projects only. Supporting decisions: **the view keeps whatever depends on the control** — which key press is a recall, whether the caret is on the first or last displayed line, focus, colours. **A decision on an edit replaces its transcript entry**; the WinForms view, which can only append (D18), draws that as a follow-up line. **Controllers resume on the caller's synchronisation context**, the one exception to `ConfigureAwait(false)` in Core. **`DpapiApiKeyStore` is in Core** and takes the `ProtectedData` package, so that both UI packages share it. **`IApiKeyStore` stays synchronous**, accepting that a macOS Keychain prompt may block the UI while it is open. |
+| D32 | **The Avalonia transcript shows replies with `MarkView.Avalonia`, configured by us, with one viewer per turn** (2026-12-26). Chosen by trial against 12.5.1; it adds only itself (MIT) and Markdig (BSD-2-Clause) to Avalonia. Drawing Markdig output ourselves was rejected: its core is about 20,000 lines, and selection across blocks is the hard part. **Its defaults are not private**: it fetches remote images. So, on every viewer and never through `MarkdownViewerDefaults`, which belongs to the host: images of every kind are dropped, only `http` and `https` links are kept, a resource resolver that refuses everything is the second barrier, and raw HTML is shown as text (which also keeps `List<int>` in prose intact). **We open links ourselves**, on a click only, because Avalonia's launcher logs the exception when one fails to open, and that contains the URL. Tables get a minimum column width and scroll sideways (the Avalonia answer to issue #42). A diff is its own control beside the viewer, never a Markdown fence, so a reply cannot imitate one. All turns are built rather than virtualised: 300 turns opened in 1.6 s, and virtualising loses a selection when it scrolls away. Accepted limits: no selection across turns, no C# colouring, and a scroll bar inside a reply cannot be dragged until MarkView fixes its drag-to-select (discussed in its PR 330). It is maintained by one person, so the version is pinned and the privacy tests must pass before any upgrade. |
+| D33 | **The Avalonia package filters content out of Avalonia's own log** (2026-12-26, Jon). At `Verbose`, Avalonia logs the value of every property set on any control: replies, prompts, and the text typed into a masked API key box. Off by default, but D17 does not accept a default as a guarantee. Avalonia's logger is one static sink for the whole process, so the filter wraps the host's sink and drops the offending entries for the whole app, not just the panel. That side effect is accepted and must be documented for adopters. **A host that replaces `Logger.Sink` after the filter is installed removes it**, so the panel must cope with that or the limit must be documented. The filter was not built in the trial. |
 
 ## Logging
 
@@ -457,8 +458,11 @@ in `CDS.ImageDisplay.Avalonia`, whose image panel that app will use:
 
 - Match the WinForms panel: host panel, transcript, diff with accept/reject, settings.
   One transcript item per turn, unlike D18.
-- Start with a short spike on Markdown, because `CDS.Markdown.Lite` is WinForms-only:
-  an existing library that supports Avalonia 12, or rendering Markdig output ourselves.
+- **Order, one PR each:** (1) Markdown trial, (2) chat panel, (3) settings and host panel,
+  (4) macOS Keychain storage, (5) sample app, (6) docs and the 2.0 release.
+- **Step 1 is complete (2026-12-26): D32 and D33.** The trial is in `trials/AvaloniaMarkdown`,
+  outside the solution; step 2 takes what it needs from there and deletes the folder. The trial
+  was run on Windows only, so its macOS behaviour is unchecked until the acceptance test below.
 - Key storage per D29.
 - A sample app using `CDS.CSharpScript2.AvaloniaEditor`; the panel itself takes no
   dependency on it (D15).
