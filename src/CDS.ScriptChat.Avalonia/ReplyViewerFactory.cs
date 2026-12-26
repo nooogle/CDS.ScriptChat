@@ -4,8 +4,6 @@ using Markdig.Extensions.EmphasisExtras;
 using MarkView.Avalonia;
 using MarkView.Avalonia.Extensions;
 using MarkView.Avalonia.Rendering;
-using MarkView.Avalonia.Rendering.Blocks;
-using MarkView.Avalonia.Rendering.Inlines;
 
 namespace CDS.ScriptChat.Avalonia;
 
@@ -80,19 +78,16 @@ internal static class ReplyViewerFactory
             renderer.ImageLoaders.Clear();
             renderer.CodeHighlighter = null;
 
-            // A host's FenceRendererExtension is not caught by this: MarkView adds it after every
-            // extension has run, and offers no way to remove it (issue #82).
-            foreach (var added in renderer.ObjectRenderers.Where(r => !IsBuiltIn(r.GetType())).ToList())
+            // The whole set rather than only what the host added: it may have replaced a renderer,
+            // and a kind of block with none is left out of the reply without a word. A host's
+            // FenceRendererExtension is not caught by this: MarkView adds it after every extension
+            // has run, and offers no way to remove it (issue #82).
+            renderer.ObjectRenderers.Clear();
+            foreach (var original in new AvaloniaRenderer().ObjectRenderers.ToList())
             {
-                renderer.ObjectRenderers.Remove(added);
+                renderer.ObjectRenderers.Add(original);
             }
-
-            renderer.ReplaceOrAdd<LinkInlineRenderer>(new LinkInlineRenderer());
-            renderer.ReplaceOrAdd<AutolinkInlineRenderer>(new AutolinkInlineRenderer());
-            renderer.ReplaceOrAdd<CodeBlockRenderer>(new CodeBlockRenderer());
         }
-
-        private static bool IsBuiltIn(Type type) => type.Assembly == typeof(MarkdownViewer).Assembly;
     }
 
     /// <summary>

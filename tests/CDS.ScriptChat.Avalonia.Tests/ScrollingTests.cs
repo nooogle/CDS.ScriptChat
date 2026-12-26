@@ -1,3 +1,5 @@
+using System.Collections.Specialized;
+
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -52,6 +54,31 @@ public sealed class ScrollingTests
     });
 
     [TestMethod]
+    public Task ScrollingUp_JustAsAReplyArrives_IsNotUndone() => Ui.RunAsync(async () =>
+    {
+        var held = new HeldChatClient();
+        using var harness = PanelHarness.With(new SecondReplyHeldClient(FakeChatClient.Text(SampleReplies.Tall), held));
+        await harness.AskAsync("one");
+        harness.Input.Focus();
+        harness.Window.KeyTextInput("two");
+        harness.Window.Press(PhysicalKey.Enter);
+        harness.DistanceFromEnd.Should().BeLessThan(2);
+        var end = harness.Scroller.Offset.Y;
+
+        // Both before the next layout pass, so that they are reported as one change. The headless
+        // wheel runs a pass of its own, so the offset is set the way the wheel would set it.
+        var changes = new List<ScrollChangedEventArgs>();
+        harness.Scroller.ScrollChanged += (_, e) => changes.Add(e);
+        ((INotifyCollectionChanged)harness.Panel.Controller.Transcript).CollectionChanged +=
+            (_, _) => harness.Scroller.Offset -= new Vector(0, 150);
+        held.Release(FakeChatClient.Text(SampleReplies.Tall));
+        await Ui.WaitUntilAsync(() => harness.Entries.Count == 4);
+        changes.Should().Contain(e => e.OffsetDelta.Y < 0 && e.ExtentDelta.Y > 0);
+
+        harness.Scroller.Offset.Y.Should().BeLessThan(end);
+    });
+
+    [TestMethod]
     public Task Sending_WhenTheUserHasScrolledUp_ShowsTheirPrompt() => Ui.RunAsync(async () =>
     {
         using var harness = PanelHarness.With(FakeChatClient.Text(SampleReplies.Tall), FakeChatClient.Text("ok"));
@@ -73,6 +100,24 @@ public sealed class ScrollingTests
         WheelOverTranscript(harness, -40);
 
         harness.Window.Height = 500;
+        Ui.Settle();
+
+        harness.DistanceFromEnd.Should().BeLessThan(2);
+    });
+
+    [TestMethod]
+    public Task SwitchingTabsAway_WhenAtTheEnd_KeepsFollowing() => Ui.RunAsync(async () =>
+    {
+        using var harness = PanelHarness.With(FakeChatClient.Text(SampleReplies.Tall), FakeChatClient.Text(SampleReplies.Tall));
+        await harness.AskAsync("one");
+
+        harness.Window.Content = null;
+        Ui.Settle();
+        harness.Window.Content = harness.Panel;
+        Ui.Settle();
+        harness.Window.Width = 300;
+        Ui.Settle();
+        harness.Window.Width = 600;
         Ui.Settle();
 
         harness.DistanceFromEnd.Should().BeLessThan(2);

@@ -129,9 +129,12 @@ public static class Ui
         Settle();
     }
 
-    /// <summary>The modifier for copy and select all on the machine the test is running on.</summary>
+    /// <summary>
+    /// The modifier for copy, paste and select all. Asked of the platform, because the headless one
+    /// uses Ctrl even on a Mac.
+    /// </summary>
     public static RawInputModifiers CommandKey =>
-        OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        (RawInputModifiers)Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
 
     /// <summary>Where some text is on screen, so that a test can click or drag it.</summary>
     public static Point PointOfText(this Window window, Visual root, string text)

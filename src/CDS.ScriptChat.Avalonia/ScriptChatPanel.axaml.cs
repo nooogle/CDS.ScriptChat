@@ -136,7 +136,7 @@ public partial class ScriptChatPanel : UserControl, IDisposable
     internal ScriptChatController Controller { get; } = new();
 
     /// <summary>Gets or sets what opens a link, so that tests never start a browser.</summary>
-    internal Action<string> LinkLauncher { get; set; } = LinkOpener.Open;
+    internal Func<string, Task<int>> LinkLauncher { get; set; } = LinkOpener.OpenAsync;
 
     /// <summary>
     /// Builds a client and a fresh session with default options, and attaches it.
@@ -211,11 +211,16 @@ public partial class ScriptChatPanel : UserControl, IDisposable
     /// message contains the address (D17).
     /// </summary>
     /// <param name="url">The address the user clicked.</param>
-    internal void OpenLink(string url)
+    internal async void OpenLink(string url)
     {
         try
         {
-            LinkLauncher(url);
+            var exitCode = await LinkLauncher(url).ConfigureAwait(true);
+
+            if (exitCode != 0)
+            {
+                LoggerFactory?.CreateLogger<ScriptChatPanel>().LinkOpenFailed("ExitCode", exitCode);
+            }
         }
         catch (Exception ex)
         {
@@ -363,15 +368,22 @@ public partial class ScriptChatPanel : UserControl, IDisposable
 
     private void OnTranscriptScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        // Growing, or being resized, is not the user scrolling. Only a move with neither says
-        // where they want to be.
-        if (e.ExtentDelta.Y != 0 || e.ViewportDelta.Y != 0)
+        var isAtEnd = _scroller.Offset.Y + _scroller.Viewport.Height >= _scroller.Extent.Height - EndTolerance;
+
+        // Avalonia reports everything since the last layout pass as one change, so the user may
+        // have scrolled up in the same one that a reply arrived in. Shrinking moves the offset up
+        // too, but leaves it at the end.
+        if (e.OffsetDelta.Y < 0 && !isAtEnd)
         {
-            if (_isFollowing) { _scroller.ScrollToEnd(); }
-
-            return;
+            _isFollowing = false;
         }
-
-        _isFollowing = _scroller.Offset.Y + _scroller.Viewport.Height >= _scroller.Extent.Height - EndTolerance;
+        else if (e.ExtentDelta.Y == 0 && e.ViewportDelta.Y == 0)
+        {
+            _isFollowing = isAtEnd;
+        }
+        else if (_isFollowing)
+        {
+            _scroller.ScrollToEnd();
+        }
     }
 }

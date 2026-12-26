@@ -7,9 +7,12 @@ using AwesomeAssertions;
 
 using CDS.ScriptChat.Core.Tests;
 
+using Markdig.Syntax;
+
 using MarkView.Avalonia;
 using MarkView.Avalonia.Extensions;
 using MarkView.Avalonia.Rendering;
+using MarkView.Avalonia.Rendering.Blocks;
 
 using Microsoft.Extensions.Logging;
 
@@ -66,7 +69,7 @@ public sealed class ReplyPrivacyTests
 
         using var harness = PanelHarness.With(FakeChatClient.Text(HostileReply.Build(server.Origin, _file)));
         var links = new List<string>();
-        harness.Panel.LinkLauncher = links.Add;
+        harness.Panel.LinkLauncher = Record(links);
         harness.Window.Height = 1400;
         network.Reset();
 
@@ -93,7 +96,7 @@ public sealed class ReplyPrivacyTests
     {
         using var harness = PanelHarness.With(FakeChatClient.Text("See the [web](https://example.com/ok) page."));
         var links = new List<string>();
-        harness.Panel.LinkLauncher = links.Add;
+        harness.Panel.LinkLauncher = Record(links);
         await harness.AskAsync("hello");
 
         var point = harness.Window.PointOfText(harness.Entries[1], "web");
@@ -117,7 +120,7 @@ public sealed class ReplyPrivacyTests
         MarkdownViewerDefaults.UrlTransform = (link, _) => link;
         using var harness = PanelHarness.With(FakeChatClient.Text($"[target]({url})"));
         var links = new List<string>();
-        harness.Panel.LinkLauncher = links.Add;
+        harness.Panel.LinkLauncher = Record(links);
         await harness.AskAsync("hello");
 
         harness.Window.Click(harness.Window.PointOfText(harness.Entries[1], "target"));
@@ -141,6 +144,52 @@ public sealed class ReplyPrivacyTests
         entry.Exception.Should().BeNull();
         entry.Message.Should().Contain("InvalidOperationException");
         log.Entries.Should().NotContain(e => e.Message.Contains("zebra") || $"{e.Exception}".Contains("zebra"));
+    });
+
+    [TestMethod]
+    public Task Link_WhoseCommandFails_IsLoggedWithItsExitCode() => Ui.RunAsync(async () =>
+    {
+        using var log = new CapturingLoggerProvider();
+        using var harness = PanelHarness.With(FakeChatClient.Text("[web](https://example.com/zebra)"));
+        harness.Panel.LoggerFactory = log;
+        harness.Panel.LinkLauncher = _ => Task.FromResult(3);
+        await harness.AskAsync("hello");
+
+        harness.Window.Click(harness.Window.PointOfText(harness.Entries[1], "web"));
+
+        log.Entries.Single(e => e.EventId.Id == 2300).Message.Should().Contain("ErrorCode=3");
+        log.Entries.Should().NotContain(e => e.Message.Contains("zebra"));
+    });
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public async Task RunSilently_Always_PassesTheAddressWholeAndReturnsTheExitCode()
+    {
+        const string address = "https://example.com/?a=$(exit%209)&b='1'";
+
+        (await LinkOpener.RunSilentlyAsync("true", address)).Should().Be(0);
+        (await LinkOpener.RunSilentlyAsync("false", address)).Should().Be(1);
+        (await LinkOpener.RunSilentlyAsync("cds-no-such-command", address)).Should().Be(127);
+
+        // The control that nothing in the address is run or split: only the whole path exists.
+        var file = Path.Combine(Path.GetTempPath(), "cds $(exit 9) & 'x'.txt");
+        await File.WriteAllTextAsync(file, "");
+        try { (await LinkOpener.RunSilentlyAsync("ls", file)).Should().Be(0); }
+        finally { File.Delete(file); }
+    }
+
+    [TestMethod]
+    public Task HostRenderers_ReplacingMarkViewsOwn_LoseNothingFromAReply() => Ui.RunAsync(async () =>
+    {
+        MarkdownViewerDefaults.Extensions.Add(new HostRenderers());
+        using var harness = PanelHarness.With(FakeChatClient.Text("# Heading\n\nProse\n\n- Item\n\n> Quote"));
+
+        await harness.AskAsync("hello");
+
+        foreach (var text in new[] { "Heading", "Prose", "Item", "Quote" })
+        {
+            harness.Entries[1].Shows(text).Should().BeTrue("{0} is part of the reply", text);
+        }
     });
 
     [TestMethod]
@@ -171,6 +220,12 @@ public sealed class ReplyPrivacyTests
         (ProcessWrites.Bytes - before).Should().BeGreaterThanOrEqualTo((ulong)reply.Length);
     });
 
+    private static Func<string, Task<int>> Record(List<string> links) => url =>
+    {
+        links.Add(url);
+        return Task.FromResult(0);
+    };
+
     private static void HoverAndTabThrough(PanelHarness harness)
     {
         for (var y = 5; y < 1200; y += 12)
@@ -193,6 +248,24 @@ public sealed class ReplyPrivacyTests
             Registered = true;
             renderer.UrlTransform = (url, _) => url;
             renderer.ResourceResolver = null;
+        }
+    }
+
+    /// <summary>A host that draws headings and paragraphs its own way in its own viewers.</summary>
+    private sealed class HostRenderers : IMarkViewExtension
+    {
+        public void Register(AvaloniaRenderer renderer)
+        {
+            renderer.ReplaceOrAdd<HeadingRenderer>(new Blank<HeadingBlock>());
+            renderer.ReplaceOrAdd<ParagraphRenderer>(new Blank<ParagraphBlock>());
+        }
+
+        private sealed class Blank<T> : AvaloniaObjectRenderer<T>
+            where T : MarkdownObject
+        {
+            protected override void Write(AvaloniaRenderer renderer, T obj)
+            {
+            }
         }
     }
 }
