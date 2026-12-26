@@ -16,6 +16,8 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Markdig;
 using MarkView.Avalonia;
+using MarkView.Avalonia.Extensions;
+using MarkView.Avalonia.Rendering;
 
 namespace AvaloniaMarkdownTrial;
 
@@ -106,6 +108,8 @@ internal static class Checks
             log.Lines.Clear();
             trace.Lines.Clear();
             MarkdownViewerDefaults.UrlTransform = (url, _) => url;
+            var host = new HostExtension();
+            MarkdownViewerDefaults.Extensions.Add(host);
             MarkdownViewerDefaults.ClearImageCache();
             var links = new List<string>();
             var safe = SafeMarkdown.Create(links.Add);
@@ -114,6 +118,7 @@ internal static class Checks
             Check("no request reaches the server", server.Requests.IsEmpty, server.Requests.Count);
             Check("no HTTP, socket or DNS activity", network.Count == 0, network.Count);
             Check("no image of any kind is drawn", LoadedImages(safe) == 0);
+            Check("control: the host's extension did run on our viewer", host.Registered);
 
             for (var y = 5; y < 700; y += 6)
             {
@@ -124,6 +129,12 @@ internal static class Checks
             await Screenshots.SettleAsync();
             Check("hovering and tabbing open no link", links.Count == 0, links.Count);
             window.Close();
+
+            using (var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) })
+            {
+                using var reply = await client.GetAsync(server.Origin + "/still-listening");
+                Check("control: the server was still listening", server.Requests.Contains("/still-listening"));
+            }
 
             await LinksAsync(links);
 
@@ -151,6 +162,7 @@ internal static class Checks
         {
             File.Delete(file);
             MarkdownViewerDefaults.UrlTransform = null;
+            MarkdownViewerDefaults.Extensions.Clear();
         }
     }
 
@@ -336,6 +348,11 @@ internal static class Checks
             window.MouseWheel(target.TranslatePoint(new Point(30, 20), window)!.Value, new Vector(0, -1));
             await Screenshots.SettleAsync();
             Check($"the wheel over {name} scrolls the transcript", view.Scroller.Offset.Y > before, view.Scroller.Offset.Y - before);
+
+            before = view.Scroller.Offset.Y;
+            window.MouseWheel(target.TranslatePoint(new Point(30, 20), window)!.Value, new Vector(-0.1, -1));
+            await Screenshots.SettleAsync();
+            Check($"a slightly slanted trackpad swipe over {name} scrolls the transcript", view.Scroller.Offset.Y > before, view.Scroller.Offset.Y - before);
         }
 
         window.Close();
@@ -543,8 +560,15 @@ internal static class Checks
                 try { context = await _listener.GetContextAsync(); }
                 catch (Exception e) when (e is HttpListenerException or ObjectDisposedException) { return; }
                 Requests.Add(context.Request.Url!.AbsolutePath);
-                await context.Response.OutputStream.WriteAsync(Convert.FromBase64String(Png));
-                context.Response.Close();
+
+                // A closing viewer drops its connections. That must not stop the server, or the
+                // "no request" check would pass because nothing was listening.
+                try
+                {
+                    await context.Response.OutputStream.WriteAsync(Convert.FromBase64String(Png));
+                    context.Response.Close();
+                }
+                catch (Exception e) when (e is HttpListenerException or ObjectDisposedException or IOException) { context.Response.Abort(); }
             }
         }
     }
@@ -569,6 +593,19 @@ internal static class Checks
         protected override void OnEventWritten(EventWrittenEventArgs e)
         {
             if (e.EventName is "RequestStart" or "ConnectStart" or "ResolutionStart") { Interlocked.Increment(ref _count); }
+        }
+    }
+
+    /// <summary>A host's own extension that undoes the privacy settings of every viewer in the app.</summary>
+    private sealed class HostExtension : IMarkViewExtension
+    {
+        public bool Registered { get; private set; }
+
+        public void Register(AvaloniaRenderer renderer)
+        {
+            Registered = true;
+            renderer.UrlTransform = (url, _) => url;
+            renderer.ResourceResolver = null;
         }
     }
 

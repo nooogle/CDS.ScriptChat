@@ -37,17 +37,21 @@ internal sealed class WideTableExtension : IMarkViewExtension
     }
 
     /// <summary>A panel rather than a ScrollViewer because MarkView's text selection only looks for
-    /// tables inside panels; in a ScrollViewer the table could be neither selected nor copied.</summary>
-    private sealed class SidewaysPanel : Panel
+    /// tables inside panels; in a ScrollViewer the table could be neither selected nor copied. Diffs use it
+    /// too, because a ScrollViewer keeps a vertical swipe that is not perfectly straight.</summary>
+    internal sealed class SidewaysPanel : Panel
     {
         private readonly Control _content;
-        private readonly double _minimum;
+        private readonly double? _fixedMinimum;
+        private double _minimum;
         private readonly ScrollBar _bar = new() { Orientation = Orientation.Horizontal, AllowAutoHide = false, Visibility = ScrollBarVisibility.Auto };
 
-        public SidewaysPanel(Control content, double minimum)
+        /// <param name="content">The control to scroll.</param>
+        /// <param name="minimum">The narrowest the content may be, or null for its natural width.</param>
+        public SidewaysPanel(Control content, double? minimum)
         {
             _content = content;
-            _minimum = minimum;
+            _fixedMinimum = minimum;
             ClipToBounds = true;
             // Without a background the gaps in the table would not receive the wheel.
             Background = Brushes.Transparent;
@@ -58,6 +62,8 @@ internal sealed class WideTableExtension : IMarkViewExtension
 
         protected override Size MeasureOverride(Size available)
         {
+            if (_fixedMinimum is null) { _content.Measure(Size.Infinity); }
+            _minimum = _fixedMinimum ?? _content.DesiredSize.Width;
             var width = double.IsInfinity(available.Width) ? _minimum : available.Width;
             var overflow = Math.Max(0, _minimum - width);
             _bar.Maximum = overflow;
@@ -79,7 +85,9 @@ internal sealed class WideTableExtension : IMarkViewExtension
 
         protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
         {
-            var sideways = e.KeyModifiers.HasFlag(KeyModifiers.Shift) && e.Delta.X == 0 ? e.Delta.Y : e.Delta.X;
+            // A vertical trackpad swipe carries a little sideways movement, and must still reach the transcript.
+            var mostlySideways = Math.Abs(e.Delta.X) > Math.Abs(e.Delta.Y);
+            var sideways = mostlySideways ? e.Delta.X : e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? e.Delta.Y : 0;
             if (sideways != 0 && _bar.IsVisible)
             {
                 _bar.Value -= sideways * 50;

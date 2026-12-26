@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Styling;
 
 namespace AvaloniaMarkdownTrial;
@@ -17,6 +18,11 @@ internal sealed class TrialWindow : Window
         Width = 420;
         Height = 760;
 
+        // Avalonia keeps the window's old background when the theme family is swapped, which would leave
+        // white text on white after ticking Fluent2 and then Dark.
+        ActualThemeVariantChanged += (_, _) => SetBackground();
+        SetBackground();
+
         var bar = new WrapPanel { Margin = new Thickness(6) };
         bar.Children.Add(Toggle("Dark", on => Application.Current!.RequestedThemeVariant = on ? ThemeVariant.Dark : ThemeVariant.Light));
         bar.Children.Add(Toggle("Fluent2", TrialApp.UseFluent2));
@@ -32,8 +38,12 @@ internal sealed class TrialWindow : Window
         Show(SampleReplies.Conversation.Count);
     }
 
+    private void SetBackground() => Background = ActualThemeVariant == ThemeVariant.Dark
+        ? new SolidColorBrush(Color.Parse("#202020"))
+        : Brushes.White;
+
     private void Show(int turns) => _host.Content = new TranscriptView(
-        SampleReplies.Long(turns), virtualise: true, url => _status.Text = $"Clicked: {url}");
+        SampleReplies.Long(turns), virtualise: false, url => _status.Text = $"Clicked: {url}");
 
     private static CheckBox Toggle(string label, Action<bool> changed)
     {

@@ -1,6 +1,9 @@
 using Markdig;
 using MarkView.Avalonia;
 using MarkView.Avalonia.Extensions;
+using MarkView.Avalonia.Rendering;
+using MarkView.Avalonia.Rendering.Blocks;
+using MarkView.Avalonia.Rendering.Inlines;
 
 namespace AvaloniaMarkdownTrial;
 
@@ -29,6 +32,7 @@ internal static class SafeMarkdown
             IsImageSaveEnabled = false,
             IsImageZoomEnabled = false,
         };
+        viewer.Extensions.Add(new PolicyExtension());
         if (wideTables) { viewer.Extensions.Add(new WideTableExtension()); }
 
         // Always handled here: MarkView's own fallback logs the URL if the launcher throws, and a URL
@@ -47,6 +51,32 @@ internal static class SafeMarkdown
         && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
             ? url
             : null;
+
+    /// <summary>Puts the policy back after the host's <see cref="MarkdownViewerDefaults.Extensions"/>, which
+    /// run on every viewer and can replace the URL filter, the resolver and the renderers.</summary>
+    private sealed class PolicyExtension : IMarkViewExtension
+    {
+        public void Register(AvaloniaRenderer renderer)
+        {
+            renderer.UrlTransform = AllowOnlyWebLinks;
+            renderer.ResourceResolver = RefusingResolver.Instance;
+            renderer.ImageLoaders.Clear();
+            renderer.CodeHighlighter = null;
+
+            // Renderers a host adds sit in front of MarkView's own. A FenceRendererExtension is the
+            // exception: MarkView places it after every extension has run, so it cannot be removed here.
+            foreach (var added in renderer.ObjectRenderers.Where(r => !IsBuiltIn(r.GetType())).ToList())
+            {
+                renderer.ObjectRenderers.Remove(added);
+            }
+
+            renderer.ReplaceOrAdd<LinkInlineRenderer>(new LinkInlineRenderer());
+            renderer.ReplaceOrAdd<AutolinkInlineRenderer>(new AutolinkInlineRenderer());
+            renderer.ReplaceOrAdd<CodeBlockRenderer>(new CodeBlockRenderer());
+        }
+
+        private static bool IsBuiltIn(Type type) => type.Assembly == typeof(MarkdownViewer).Assembly;
+    }
 
     /// <summary>Second barrier. It throws because returning null falls back to MarkView's own loading.</summary>
     private sealed class RefusingResolver : IResourceResolver

@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Styling;
 using CDS.ScriptChat.Core;
@@ -38,12 +37,7 @@ internal sealed class DiffView : Border
         BorderThickness = new Thickness(1);
         CornerRadius = new CornerRadius(6);
         ClipToBounds = true;
-        Child = new ScrollViewer
-        {
-            Content = rows,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-        };
+        Child = new WideTableExtension.SidewaysPanel(rows, minimum: null);
     }
 
     private static ResourceDictionary Palette(string added, string removed) => new()
