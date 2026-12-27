@@ -7,4 +7,9 @@ namespace CDS.ScriptChat.Core;
 /// </summary>
 /// <param name="ProposedCode">The complete replacement script (D13 — full-script replacement in v1).</param>
 /// <param name="Summary">A short description of what the edit changes.</param>
-public sealed record ScriptEditProposal(string ProposedCode, string Summary);
+public sealed record ScriptEditProposal(string ProposedCode, string Summary)
+{
+    /// <summary>Gives the type name only, because the properties hold content (D17).</summary>
+    /// <returns>The type name.</returns>
+    public override string ToString() => nameof(ScriptEditProposal);
+}

@@ -117,4 +117,8 @@ public sealed record ScriptChatSessionOptions
     /// </para>
     /// </remarks>
     public ILoggerFactory? LoggerFactory { get; init; }
+
+    /// <summary>Gives the type name only, because the properties hold content (D17).</summary>
+    /// <returns>The type name.</returns>
+    public override string ToString() => nameof(ScriptChatSessionOptions);
 }

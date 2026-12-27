@@ -33,4 +33,8 @@ public sealed record AssistantTurnResult
 
     /// <summary>Gets a value indicating whether this turn proposed a code edit.</summary>
     public bool ProposedEdit => Proposal is not null || PatchProposal is not null;
+
+    /// <summary>Gives the type name only, because the properties hold content (D17).</summary>
+    /// <returns>The type name.</returns>
+    public override string ToString() => nameof(AssistantTurnResult);
 }
