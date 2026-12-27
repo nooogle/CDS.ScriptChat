@@ -17,8 +17,10 @@ and Fable.
 
 ## Status
 
-- **Next: Avalonia settings and host panels** (milestone 5, step 3), then images (planned
-  2026-12-24, D26–D33). See "Milestones 3–7" below for the order and the open questions.
+- **Next: macOS Keychain storage** (milestone 5, step 4), then images (planned
+  2026-12-24, D26–D34). See "Milestones 3–7" below for the order and the open questions.
+- **Milestone 5, step 3** (Avalonia settings and host panels) — **code complete**
+  (2026-12-27), D34.
 - **Milestone 5, step 2** (Avalonia chat panel) — **code complete** (2026-12-26). Tested on
   Windows; the macOS CI job runs the same tests.
 - **Milestone 4** (shared behaviour in Core) — **code complete** (2026-12-26), D31. Not
@@ -152,8 +154,9 @@ symbol lookup only)
   assembled programmatically in a constructor.
 
 **3. `CDS.ScriptChat.Avalonia`** (plain `net10.0`)
-- `ScriptChatPanel` in XAML with compiled bindings, a view over `ScriptChatController`. The
-  settings and host panels come in milestone 5, step 3.
+- `ScriptChatHostPanel`, `ScriptChatPanel` and `ScriptChatSettingsPanel` in XAML with
+  compiled bindings, each a view over one of Core's controllers. The host panel shows the
+  settings in a window (D34).
 - Replies are drawn by MarkView with our settings (D32), and Avalonia's own log is
   filtered (D33).
 
@@ -242,6 +245,7 @@ app can use whichever fits its own project layout better.
 | D31 | **The shared behaviour is three public controllers in Core: `ScriptChatController`, `ScriptChatHostController` and `ScriptChatSettingsController`** (2026-12-26). They use plain `INotifyPropertyChanged` and an observable transcript, with no MVVM package. Public rather than internal because the packages can be installed at different versions, and a UI package that relied on Core's internals would then fail at run time; `InternalsVisibleTo` is for test projects only. Supporting decisions: **the view keeps whatever depends on the control** — which key press is a recall, whether the caret is on the first or last displayed line, focus, colours. **A decision on an edit replaces its transcript entry**; the WinForms view, which can only append (D18), draws that as a follow-up line. **Controllers resume on the caller's synchronisation context**, the one exception to `ConfigureAwait(false)` in Core. **`DpapiApiKeyStore` is in Core** and takes the `ProtectedData` package, so that both UI packages share it. **`IApiKeyStore` stays synchronous**, accepting that a macOS Keychain prompt may block the UI while it is open. |
 | D32 | **The Avalonia transcript shows replies with `MarkView.Avalonia`, configured by us, with one viewer per turn** (2026-12-26). Chosen by trial against 12.5.1; it adds only itself (MIT) and Markdig (BSD-2-Clause) to Avalonia. Drawing Markdig output ourselves was rejected: its core is about 20,000 lines, and selection across blocks is the hard part. **Its defaults are not private**: it fetches remote images. So, on every viewer and never through `MarkdownViewerDefaults`, which belongs to the host: images of every kind are dropped, only `http` and `https` links are kept, a resource resolver that refuses everything is the second barrier, and raw HTML is shown as text (which also keeps `List<int>` in prose intact). A host's `MarkdownViewerDefaults.Extensions` still run on our viewers and can undo all of this, so an extension of ours runs after them, puts the settings back and removes any renderers they added. The exception is a host's `FenceRendererExtension`: MarkView offers no way to remove it, so it still receives code blocks in its language, and adopters must be told. **We open links ourselves**, on a click only, because Avalonia's launcher logs the exception when one fails to open, and that contains the URL. Tables get a minimum column width and scroll sideways (the Avalonia answer to issue #42). A diff is its own control beside the viewer, never a Markdown fence, so a reply cannot imitate one. All turns are built rather than virtualised: 300 turns opened in 1.6 s, and virtualising loses a selection when it scrolls away. Accepted limits: no selection across turns, no C# colouring, and a scroll bar inside a reply cannot be dragged until MarkView fixes its drag-to-select (discussed in its PR 330). It is maintained by one person, so the version is pinned and the privacy tests must pass before any upgrade. |
 | D33 | **The Avalonia package filters content out of Avalonia's own log** (2026-12-26, Jon). At `Verbose`, Avalonia logs the value of every property set on any control: replies, prompts, and the text typed into a masked API key box. Off by default, but D17 does not accept a default as a guarantee. Avalonia's logger is one static sink for the whole process, so the filter wraps the host's sink and drops the offending entries for the whole app, not just the panel. That side effect is accepted and must be documented for adopters. **A host that replaces `Logger.Sink` after the filter is installed removes it**, so the panel must cope with that or the limit must be documented. The filter was not built in the trial. *(Built 2026-12-26 in milestone 5, step 2. Measured then: `Warning` leaks too, because a failed binding logs the value it could not convert, and MarkView and Avalonia log whole exceptions. So `Property` entries are dropped, and elsewhere only values known to be safe pass; anything else becomes its type name. Jon accepted that this hides most binding error messages in the host app; the property and path stay, and so do the messages for a null and for a missing member. It is installed by the panel's static constructor and checked again whenever the panel is created, attached, typed into or changed by its controller. `AvaloniaLogFilter.EnsureInstalled` is public for a host that replaces the sink later.)* |
+| D34 | **The Avalonia settings open in a modal window, and a key with nowhere to be saved is kept in memory and said to be** (2026-12-27, Jon). A flyout would close on a stray click and lose a typed key, and showing the settings in place would hide the conversation. **The window is new each time and cleared when it closes**, unlike the WinForms dialogue, so that no key stays in a control nobody can see; the cost is fetching the model list again. It is internal, because a closed Avalonia window cannot be shown again; a host wanting its own puts `ScriptChatSettingsPanel` in it. **`UseStoredKey(applicationName)` uses DPAPI on Windows and memory elsewhere** until Keychain storage arrives, and the settings then say it is only kept in memory. Each host panel has its own, so a second one needs the key entered again. The host panel also takes an `IApiKeyStore` with an application name, which WinForms does not. **All three panels are `IDisposable` and leaving the visual tree disposes nothing.** The host panel owns the chat panel, its controller and any open settings window. **A provider's error can quote part of the key**, so in Core, for every UI, a 401 is shown as "The provider rejected the API key.", and a failed provider call is logged by type and status code, never with its exception. The stack trace is lost; accepted. |
 
 ## Logging
 
@@ -477,6 +481,8 @@ in `CDS.ImageDisplay.Avalonia`, whose image panel that app will use:
   which took over its checks as tests; the code is in git history (#81).
 - **Step 2 is code complete (2026-12-26):** `ScriptChatPanel` in `CDS.ScriptChat.Avalonia`.
   `ScriptChatController` needed no changes.
+- **Step 3 is code complete (2026-12-27):** `ScriptChatHostPanel` and
+  `ScriptChatSettingsPanel`, D34. Their controllers' public API needed no changes.
 - **Records that hold content print only their type name (2026-12-27, D17).** A record's
   generated `ToString()` prints every property. A test fails if a new public record in Core
   neither replaces it nor is listed as holding no content.

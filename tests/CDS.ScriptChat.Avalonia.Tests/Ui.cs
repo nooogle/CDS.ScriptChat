@@ -9,6 +9,8 @@ using Avalonia.Logging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
+using CDS.ScriptChat.Core;
+
 using MarkView.Avalonia;
 
 namespace CDS.ScriptChat.Avalonia.Tests;
@@ -25,7 +27,14 @@ public static class Ui
         [[false, false], [false, true], [true, false], [true, true]];
 
     [AssemblyInitialize]
-    public static void Start(TestContext context) => s_session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
+    public static void Start(TestContext context)
+    {
+        // A settings panel fetches the live model list as soon as it has a key, so without this
+        // every test that loads one would call a real provider.
+        ScriptChatSettingsController.DefaultModelListSource =
+            (_, _, _) => Task.FromResult<IReadOnlyList<ScriptChatModelInfo>>([]);
+        s_session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
+    }
 
     [AssemblyCleanup]
     public static void Stop() => s_session?.Dispose();

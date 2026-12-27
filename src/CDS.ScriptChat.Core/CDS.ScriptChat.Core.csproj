@@ -39,8 +39,9 @@
 		     tested without a public HttpMessageHandler parameter. -->
 		<InternalsVisibleTo Include="CDS.ScriptChat.Core.Tests" />
 		<!-- Tests only, so that a settings panel under test never reaches a real provider. The
-		     WinForms package itself uses nothing internal: two packages can be installed at
+		     UI packages themselves use nothing internal: two packages can be installed at
 		     different versions, and internals may change between them. -->
+		<InternalsVisibleTo Include="CDS.ScriptChat.Avalonia.Tests" />
 		<InternalsVisibleTo Include="CDS.ScriptChat.WinForms.Tests" />
 	</ItemGroup>
 

@@ -81,7 +81,7 @@ ever leans on a UI framework:
 |---|---|
 | [`CDS.ScriptChat.Core`](src/CDS.ScriptChat.Core/readme.md) | The provider-agnostic conversation engine, the panel behaviour every UI shares, key storage, and Roslyn-backed symbol lookup so the assistant answers from your real API. Built on `Microsoft.Extensions.AI.IChatClient`; no WinForms. |
 | [`CDS.ScriptChat.WinForms`](src/CDS.ScriptChat.WinForms/readme.md) | The ready-made WinForms UI: chat panel, settings panel and dialogue. |
-| [`CDS.ScriptChat.Avalonia`](src/CDS.ScriptChat.Avalonia/readme.md) | The Avalonia chat panel, for Windows and macOS. Coming in 2.0; settings and host panels to follow. |
+| [`CDS.ScriptChat.Avalonia`](src/CDS.ScriptChat.Avalonia/readme.md) | The ready-made Avalonia UI for Windows and macOS: chat panel, script selector and settings. Coming in 2.0. |
 
 Each package's own readme (linked above) is what nuget.org shows — kept short
 and focused on that one package. This document is the wider picture: what the
@@ -313,7 +313,7 @@ last round of API fixes.
 | Streaming responses | A turn arrives complete, not token by token. |
 | Per-hunk accept/reject | A patch is accepted or rejected whole. |
 | Image/multi-modal input | Text only. |
-| Non-WinForms UI | An Avalonia panel is next. Until then, Core has everything but the drawing: put your own view over its controllers. |
+| Avalonia UI | Built, and coming in 2.0. On macOS, saving the key between sessions is still to come. |
 
 The scope is deliberately **C# script chat and nothing else**. General in-app
 assistants, settings mutation, and MCP transports were each considered and
@@ -335,6 +335,8 @@ An app that only uses the panels normally needs no code changes beyond adding
 - **Logging:** event IDs are unchanged, but messages from the panels now have
   categories under `CDS.ScriptChat.Core` instead of `CDS.ScriptChat.WinForms`.
   Update any filter that names a category.
+- **Failed provider calls** are logged by error type and status code, without the
+  exception, because a provider can quote part of the API key in its message.
 
 ## Building from source
 
@@ -347,10 +349,11 @@ as executables rather than via `dotnet test`:
 
 ```
 dotnet run --project tests/CDS.ScriptChat.Core.Tests
+dotnet run --project tests/CDS.ScriptChat.Avalonia.Tests
 dotnet run --project tests/CDS.ScriptChat.WinForms.Tests
 ```
 
-On macOS and Linux everything compiles, but only the Core tests run. The WinForms
+On macOS everything compiles, but only the Core and Avalonia tests run. The WinForms
 tests, and `tests/CDS.ScriptChat.WinForms.UITests`, need Windows.
 
 To try the panel from another app on this machine before it's on NuGet.org,
