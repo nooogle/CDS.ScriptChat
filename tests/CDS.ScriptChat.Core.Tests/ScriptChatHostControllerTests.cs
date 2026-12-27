@@ -32,6 +32,23 @@ public sealed class ScriptChatHostControllerTests
     }
 
     [TestMethod]
+    public void ApplyConfiguration_WhenTheChoiceCannotBeSaved_StillConfiguresTheChat()
+    {
+        using var logs = new CapturingLoggerProvider();
+        using var host = CreateHost();
+        host.LoggerFactory = logs;
+        host.SetTargets(MakeTarget("A"));
+        host.UseStoredKey(new FakeApiKeyStore(), () => null, _ => throw new IOException("settings file locked"));
+
+        host.ApplyConfiguration(Options);
+
+        host.Chat.StatusText.Should().Be(ReadyStatus);
+        var failure = logs.Entries.Single(e => e.EventId.Name == "PreferenceNotSaved");
+        failure.Message.Should().Contain("ErrorType=IOException");
+        failure.Exception.Should().BeNull();
+    }
+
+    [TestMethod]
     public void SetTargets_Empty_Throws()
     {
         using var host = CreateHost();

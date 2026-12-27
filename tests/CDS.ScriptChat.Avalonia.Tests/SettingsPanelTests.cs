@@ -92,7 +92,7 @@ public sealed class SettingsPanelTests
         window.Click(panel.Find<Button>("_applyButton"));
 
         raised.Should().BeFalse();
-        Status(panel).Should().Be("Could not store the key: disk full");
+        Status(panel).Should().Be("Could not store the key (IOException).");
         return Task.CompletedTask;
     });
 

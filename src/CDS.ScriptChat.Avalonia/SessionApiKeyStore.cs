@@ -18,4 +18,7 @@ internal sealed class SessionApiKeyStore : IApiKeyStore
 
     /// <inheritdoc />
     public void Clear(ScriptChatProvider provider) => _keys.Remove(provider);
+
+    /// <summary>Forgets every key.</summary>
+    public void ClearAll() => _keys.Clear();
 }

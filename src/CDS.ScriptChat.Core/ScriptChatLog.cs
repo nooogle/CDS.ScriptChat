@@ -462,10 +462,18 @@ internal static partial class ScriptChatLog
         EventId = 2205,
         EventName = "ApiKeyStoreFailed",
         Level = LogLevel.Error,
-        Message = "The API key store failed while trying to {Operation} the {Provider} key.")]
+        Message = "The API key store failed while trying to {Operation} the {Provider} key. ErrorType={ErrorType} ErrorCode={ErrorCode}")]
     public static partial void ApiKeyStoreFailed(
         this ILogger logger,
-        Exception exception,
         string operation,
-        ScriptChatProvider provider);
+        ScriptChatProvider provider,
+        string errorType,
+        int errorCode);
+
+    [LoggerMessage(
+        EventId = 2206,
+        EventName = "PreferenceNotSaved",
+        Level = LogLevel.Warning,
+        Message = "The chosen provider and model could not be saved; they apply to this session only. ErrorType={ErrorType} ErrorCode={ErrorCode}")]
+    public static partial void PreferenceNotSaved(this ILogger logger, string errorType, int errorCode);
 }

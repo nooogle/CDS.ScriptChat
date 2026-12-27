@@ -35,12 +35,6 @@ public partial class ScriptChatHostPanel : UserControl, IDisposable
 {
     private readonly ScriptChatHostController _controller;
 
-    /// <summary>
-    /// Holds keys where there is no built-in store. Kept with the panel, so that calling
-    /// <see cref="UseStoredKey(string)"/> again does not lose them.
-    /// </summary>
-    private readonly SessionApiKeyStore _sessionKeyStore = new();
-
     /// <summary>The settings window, while it is open.</summary>
     private ScriptChatSettingsWindow? _settingsWindow;
 
@@ -89,6 +83,12 @@ public partial class ScriptChatHostPanel : UserControl, IDisposable
     /// <see langword="null"/> when the host manages keys itself.
     /// </summary>
     public IApiKeyStore? ApiKeyStore => _controller.ApiKeyStore;
+
+    /// <summary>
+    /// Gets what holds keys where there is no built-in store. Kept with the panel, so that calling
+    /// <see cref="UseStoredKey(string)"/> again does not lose them.
+    /// </summary>
+    internal SessionApiKeyStore SessionKeyStore { get; } = new();
 
     /// <summary>
     /// Takes over the whole API-key story: loads the user's stored key on startup, opens the
@@ -350,6 +350,7 @@ public partial class ScriptChatHostPanel : UserControl, IDisposable
         // The chat panel first, so that a turn failing because its client has gone is not shown.
         _chatPanel.Dispose();
         _controller.Dispose();
+        SessionKeyStore.ClearAll();
     }
 
     /// <inheritdoc />
@@ -361,7 +362,7 @@ public partial class ScriptChatHostPanel : UserControl, IDisposable
 
     private IApiKeyStore CreateDefaultKeyStore(string applicationName) => OperatingSystem.IsWindows()
         ? DpapiApiKeyStore.ForApplication(applicationName, LoggerFactory?.CreateLogger(typeof(DpapiApiKeyStore)))
-        : _sessionKeyStore;
+        : SessionKeyStore;
 
     private void ShowOwnSettingsWhenRequested()
     {

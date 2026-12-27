@@ -14,13 +14,13 @@
           ColumnDefinitions="*,Auto,Auto"
           ColumnSpacing="6">
       <ComboBox x:Name="_targetSelector"
-                ItemsSource="{Binding Targets}"
+                ItemsSource="{Binding Targets, Converter={x:Static local:ScriptNames.FromTargets}}"
                 SelectedIndex="{Binding SelectedTargetIndex, Mode=TwoWay}"
                 HorizontalAlignment="Stretch"
                 AutomationProperties.Name="Script">
         <ComboBox.ItemTemplate>
-          <DataTemplate x:DataType="core:ScriptChatTarget">
-            <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>

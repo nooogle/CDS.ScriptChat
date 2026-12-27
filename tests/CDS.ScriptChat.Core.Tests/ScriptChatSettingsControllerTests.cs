@@ -1,3 +1,5 @@
+using System.Net;
+
 using AwesomeAssertions;
 
 using Microsoft.Extensions.AI;
@@ -96,7 +98,7 @@ public sealed class ScriptChatSettingsControllerTests
         controller.Apply();
 
         raised.Should().BeFalse();
-        controller.StatusText.Should().Be("Could not store the key: disk full");
+        controller.StatusText.Should().Be("Could not store the key (IOException).");
     }
 
     [TestMethod]
@@ -264,7 +266,7 @@ public sealed class ScriptChatSettingsControllerTests
 
         controller.HasApiKey.Should().BeFalse();
         store.Load(ScriptChatProvider.Claude).Should().BeNull();
-        controller.StatusText.Should().Be("Key removed.");
+        controller.StatusText.Should().Be("Key removed. A chat already using it keeps it until you apply another key or close the app.");
     }
 
     [TestMethod]
@@ -344,6 +346,41 @@ public sealed class ScriptChatSettingsControllerTests
     }
 
     [TestMethod]
+    public void KeyStoreThatQuotesTheKeyWhenItFails_IsNeitherShownNorLogged()
+    {
+        using var logs = new CapturingLoggerProvider(LogLevel.Trace);
+        var controller = CreateController();
+        controller.LoggerFactory = logs;
+        controller.KeyStore = new QuotingKeyStore();
+        controller.StatusText.Should().Be("Could not read the stored key. Enter it again.");
+        controller.ApiKey = QuotingKeyStore.Key;
+
+        controller.Apply();
+        controller.StatusText.Should().Be("Could not store the key (IOException).");
+        controller.ForgetKey();
+        controller.StatusText.Should().Be("Could not remove the stored key (IOException).");
+
+        logs.Entries.Where(e => e.EventId.Name == "ApiKeyStoreFailed").Should().HaveCount(3);
+        logs.Entries.Should().NotContain(e => e.ToString().Contains(QuotingKeyStore.Key));
+    }
+
+    [TestMethod]
+    [DataRow(HttpStatusCode.BadRequest, "Incorrect API key provided: sk-ve***cret", false)]
+    [DataRow(HttpStatusCode.Forbidden, "invalid x-api-key sk-ve***cret", false)]
+    [DataRow(HttpStatusCode.BadRequest, "Your credit balance is too low", true)]
+    public async Task ProviderMessage_IsShownUnlessItIsAboutTheKey(HttpStatusCode status, string message, bool shown)
+    {
+        var controller = CreateController();
+        controller.ClientFactory = (_, _) => throw new HttpRequestException(message, null, status);
+        controller.ApiKey = "sk-very-secret";
+
+        await controller.TestConnectionAsync();
+
+        controller.StatusText.Should().Be(
+            "Connection failed: " + (shown ? message : "The provider rejected the API key."));
+    }
+
+    [TestMethod]
     public async Task RefreshModels_Fetched_ReplacesTheListAndKeepsTheEnteredModel()
     {
         var controller = CreateController();
@@ -393,6 +430,18 @@ public sealed class ScriptChatSettingsControllerTests
         logs.Entries.Should().NotBeEmpty();
         logs.Entries.Should().NotContain(entry => entry.ToString().Contains("sk-very-secret"));
         controller.StatusText.Should().NotContain("sk-very-secret");
+    }
+
+    /// <summary>A host's store that puts the key in its errors, as one running a command might.</summary>
+    private sealed class QuotingKeyStore : IApiKeyStore
+    {
+        public const string Key = "sk-very-secret";
+
+        public string? Load(ScriptChatProvider provider) => throw new IOException($"load {Key}");
+
+        public void Save(ScriptChatProvider provider, string apiKey) => throw new IOException($"save {Key}");
+
+        public void Clear(ScriptChatProvider provider) => throw new IOException($"clear {Key}");
     }
 
     private static ScriptChatSettingsController CreateController(IApiKeyStore? store = null) =>

@@ -253,6 +253,18 @@ public sealed class KeyPrivacyTests
         return Task.CompletedTask;
     });
 
+    [TestMethod]
+    public Task HostPanelDisposed_ForgetsAKeyHeldInMemory() => Ui.RunAsync(() =>
+    {
+        var panel = new ScriptChatHostPanel();
+        panel.SessionKeyStore.Save(ScriptChatProvider.Claude, Marker);
+
+        panel.Dispose();
+
+        panel.SessionKeyStore.Load(ScriptChatProvider.Claude).Should().BeNull();
+        return Task.CompletedTask;
+    });
+
     private static async Task PasteAsync(Window window, TextBox box, string text)
     {
         await window.Clipboard!.SetTextAsync(text);

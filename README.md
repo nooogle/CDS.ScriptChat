@@ -335,8 +335,8 @@ An app that only uses the panels normally needs no code changes beyond adding
 - **Logging:** event IDs are unchanged, but messages from the panels now have
   categories under `CDS.ScriptChat.Core` instead of `CDS.ScriptChat.WinForms`.
   Update any filter that names a category.
-- **Failed provider calls** are logged by error type and status code, without the
-  exception, because a provider can quote part of the API key in its message.
+- **Failed provider calls and key store failures** are logged by error type and
+  code, without the exception, because its message can quote the API key.
 
 ## Building from source
 

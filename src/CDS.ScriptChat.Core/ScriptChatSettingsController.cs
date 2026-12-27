@@ -27,6 +27,9 @@ namespace CDS.ScriptChat.Core;
 /// </remarks>
 public sealed class ScriptChatSettingsController : INotifyPropertyChanged
 {
+    /// <summary>A client already built keeps its own copy, which forgetting cannot reach.</summary>
+    private const string KeyStillInUse = " A chat already using it keeps it until you apply another key or close the app.";
+
     private readonly Dictionary<ScriptChatProvider, IReadOnlyList<string>> _fetchedModelIds = [];
     private IApiKeyStore? _keyStore;
     private ILoggerFactory? _loggerFactory;
@@ -382,19 +385,19 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged
 
         if (_keyStore is null)
         {
-            StatusText = "Key cleared.";
+            StatusText = "Key cleared." + KeyStillInUse;
             return;
         }
 
         try
         {
             _keyStore.Clear(SelectedProvider);
-            StatusText = "Key removed.";
+            StatusText = "Key removed." + KeyStillInUse;
         }
         catch (Exception ex)
         {
-            _logger.ApiKeyStoreFailed(ex, "remove", SelectedProvider);
-            StatusText = $"Could not remove the stored key: {ex.Message}";
+            _logger.ApiKeyStoreFailed("remove", SelectedProvider, ex.GetType().Name, ex.HResult);
+            StatusText = $"Could not remove the stored key ({ex.GetType().Name}).";
         }
     }
 
@@ -479,7 +482,7 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            _logger.ApiKeyStoreFailed(ex, "read", SelectedProvider);
+            _logger.ApiKeyStoreFailed("read", SelectedProvider, ex.GetType().Name, ex.HResult);
             ApiKey = string.Empty;
             StatusText = "Could not read the stored key. Enter it again.";
         }
@@ -515,8 +518,10 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            _logger.ApiKeyStoreFailed(ex, "store", options.Provider);
-            StatusText = $"Could not store the key: {ex.Message}";
+            // By type alone, here and wherever the store is used: a host's store was handed the
+            // key, and could put it in its message (D34).
+            _logger.ApiKeyStoreFailed("store", options.Provider, ex.GetType().Name, ex.HResult);
+            StatusText = $"Could not store the key ({ex.GetType().Name}).";
             return false;
         }
     }

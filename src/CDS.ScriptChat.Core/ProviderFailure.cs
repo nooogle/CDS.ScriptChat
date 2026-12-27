@@ -18,11 +18,19 @@ internal static class ProviderFailure
     /// <summary>What the user is told when the provider does not accept the key.</summary>
     public const string KeyRejected = "The provider rejected the API key.";
 
+    private static readonly string[] s_keyWords = ["api key", "api-key", "api_key", "apikey"];
+
     /// <summary>Gets what to tell the user.</summary>
     /// <param name="exception">What the call threw.</param>
     /// <returns>The provider's own message, unless it is about the key.</returns>
-    public static string Describe(Exception exception) =>
-        StatusCodeOf(exception) == (int)HttpStatusCode.Unauthorized ? KeyRejected : exception.Message;
+    public static string Describe(Exception exception) => StatusCodeOf(exception) switch
+    {
+        (int)HttpStatusCode.Unauthorized => KeyRejected,
+
+        // Not every provider answers a bad key with 401.
+        not 0 when s_keyWords.Any(word => exception.Message.Contains(word, StringComparison.OrdinalIgnoreCase)) => KeyRejected,
+        _ => exception.Message,
+    };
 
     /// <summary>Gets the HTTP status the provider answered with, or 0 if it did not answer.</summary>
     /// <param name="exception">What the call threw.</param>

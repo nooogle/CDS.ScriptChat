@@ -1,3 +1,5 @@
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -84,6 +86,52 @@ public sealed class HostPanelTests
         Selector(panel).IsDropDownOpen.Should().BeFalse();
         ShownScript(panel).Should().Be(closeWith == PhysicalKey.Enter ? "B" : "A");
         Chat(panel).ScriptTextProvider!().Should().Be($"// {ShownScript(panel)}", "Accept writes to the script the selector names");
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Selector_IsSearchedAndReadOutByScriptName() => Ui.RunAsync(() =>
+    {
+        using var panel = new ScriptChatHostPanel();
+        var window = Ui.Show(panel);
+        panel.SetTargets(MakeTarget("Processing"), MakeTarget("Workspace"));
+        Ui.Settle();
+        var selector = Selector(panel);
+        var peer = ControlAutomationPeer.CreatePeerForElement(selector);
+
+        ((IValueProvider)peer).Value.Should().Be("Processing");
+        selector.Focus();
+        window.KeyTextInput("w");
+        Ui.Settle();
+
+        ShownScript(panel).Should().Be("Workspace");
+        Chat(panel).ScriptTextProvider!().Should().Be("// Workspace");
+        ((IValueProvider)peer).Value.Should().Be("Workspace");
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task TwoScriptsWithOneName_CanEachBePicked() => Ui.RunAsync(() =>
+    {
+        using var panel = new ScriptChatHostPanel();
+        var window = Ui.Show(panel);
+        for (var i = 0; i < 3; i++)
+        {
+            var script = $"script {i}";
+            panel.AddScript("Same", () => script, _ => { }, () => new ScriptChatSessionOptions());
+        }
+
+        Ui.Settle();
+        foreach (var i in new[] { 1, 2, 0 })
+        {
+            Selector(panel).IsDropDownOpen = true;
+            Ui.Settle();
+            window.Click(Selector(panel).ContainerFromIndex(i)!);
+
+            Selector(panel).SelectedIndex.Should().Be(i);
+            Chat(panel).ScriptTextProvider!().Should().Be($"script {i}");
+        }
+
         return Task.CompletedTask;
     });
 
