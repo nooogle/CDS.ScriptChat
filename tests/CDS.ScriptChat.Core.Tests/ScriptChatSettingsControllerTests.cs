@@ -264,7 +264,7 @@ public sealed class ScriptChatSettingsControllerTests
 
         controller.HasApiKey.Should().BeFalse();
         store.Load(ScriptChatProvider.Claude).Should().BeNull();
-        controller.StatusText.Should().Be("Stored key removed.");
+        controller.StatusText.Should().Be("Key removed.");
     }
 
     [TestMethod]
@@ -296,6 +296,51 @@ public sealed class ScriptChatSettingsControllerTests
 
         controller.IsBusy.Should().BeFalse();
         controller.StatusText.Should().Be("Connection failed: not wired");
+    }
+
+    [TestMethod]
+    [DataRow(ScriptChatProvider.Claude)]
+    [DataRow(ScriptChatProvider.OpenAI)]
+    public async Task KeyRejectedByAProviderThatQuotesIt_IsNeitherShownNorLogged(ScriptChatProvider provider)
+    {
+        using var logs = new CapturingLoggerProvider(LogLevel.Trace);
+        var controller = CreateController();
+        controller.LoggerFactory = logs;
+        controller.SelectedProvider = provider;
+        controller.ClientFactory = (_, _) => QuotingProvider.CreateClient(provider);
+        controller.ModelListSource = (_, key, cancellation) =>
+            ScriptChatModelCatalog.ListModelsAsync(provider, key, new QuotingProvider(), cancellation);
+        controller.ApiKey = "sk-very-secret";
+
+        await controller.TestConnectionAsync();
+        controller.StatusText.Should().Be("Connection failed: The provider rejected the API key.");
+        await controller.RefreshModelsAsync();
+        controller.StatusText.Should().Be("Could not fetch the model list: The provider rejected the API key.");
+
+        logs.Entries.Should().Contain(e => e.EventId.Name == "ConnectionTestFailed" && e.Message.Contains("StatusCode=401"));
+        logs.Entries.Should().Contain(e => e.EventId.Name == "ModelListFetchFailed" && e.Message.Contains("StatusCode=401"));
+        logs.Entries.Should().NotContain(e => e.ToString().Contains(QuotingProvider.Quoted));
+    }
+
+    [TestMethod]
+    [DataRow(ScriptChatProvider.Claude)]
+    [DataRow(ScriptChatProvider.OpenAI)]
+    public async Task TurnFailedByAProviderThatQuotesTheKey_IsNeitherShownNorLogged(ScriptChatProvider provider)
+    {
+        using var logs = new CapturingLoggerProvider(LogLevel.Trace);
+        using var controller = new ScriptChatController { LoggerFactory = logs, ScriptTextProvider = () => "var x = 1;" };
+        controller.AttachSession(new ScriptChatSession(
+            QuotingProvider.CreateClient(provider),
+            new ScriptChatSessionOptions { LoggerFactory = logs }));
+        controller.InputText = "hello";
+
+        await controller.SendAsync();
+
+        var failure = controller.Transcript[^1].Turn.Text;
+        failure.Should().Be("That turn failed: The provider rejected the API key.");
+        logs.Entries.Should().Contain(e => e.EventId.Name == "TurnFailed" && e.Message.Contains("StatusCode=401"));
+        logs.Entries.Should().Contain(e => e.EventId.Name == "SendFailed" && e.Message.Contains("StatusCode=401"));
+        logs.Entries.Should().NotContain(e => e.ToString().Contains(QuotingProvider.Quoted));
     }
 
     [TestMethod]

@@ -109,7 +109,7 @@ public sealed class ScriptChatSessionLoggingTests
     }
 
     [TestMethod]
-    public async Task SendAsync_Fails_LogsTheExceptionAtError()
+    public async Task SendAsync_Fails_LogsItsTypeAtErrorButNotTheException()
     {
         var capture = new CapturingLoggerProvider();
         var session = NewSession(capture);  // No scripted responses, so the client throws.
@@ -120,7 +120,8 @@ public sealed class ScriptChatSessionLoggingTests
 
         var failure = capture.Entries.Single(e => e.EventId.Name == "TurnFailed");
         failure.Level.Should().Be(LogLevel.Error);
-        failure.Exception.Should().BeOfType<InvalidOperationException>();
+        failure.Message.Should().Contain("ErrorType=InvalidOperationException");
+        failure.Exception.Should().BeNull("a provider's message can quote part of the key");
     }
 
     [TestMethod]

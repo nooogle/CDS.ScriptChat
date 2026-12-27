@@ -358,10 +358,10 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            // The provider's message can be surfaced: it describes the failure, and the key
-            // itself is never part of it. The log keeps the stack the status line cannot show.
-            _logger.ConnectionTestFailed(ex, stopwatch.ElapsedMilliseconds, options.Provider);
-            StatusText = $"Connection failed: {ex.Message}";
+            // Neither shows the provider's exception as it is: rejecting a key, it can quote part
+            // of it (D34).
+            _logger.ConnectionTestFailed(stopwatch.ElapsedMilliseconds, options.Provider, ex.GetType().Name, ProviderFailure.StatusCodeOf(ex));
+            StatusText = $"Connection failed: {ProviderFailure.Describe(ex)}";
         }
         finally
         {
@@ -389,7 +389,7 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged
         try
         {
             _keyStore.Clear(SelectedProvider);
-            StatusText = "Stored key removed.";
+            StatusText = "Key removed.";
         }
         catch (Exception ex)
         {
@@ -443,11 +443,11 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            _logger.ModelListFetchFailed(ex, provider, stopwatch.ElapsedMilliseconds);
+            _logger.ModelListFetchFailed(provider, stopwatch.ElapsedMilliseconds, ex.GetType().Name, ProviderFailure.StatusCodeOf(ex));
 
             if (SelectedProvider == provider)
             {
-                StatusText = $"Could not fetch the model list: {ex.Message}";
+                StatusText = $"Could not fetch the model list: {ProviderFailure.Describe(ex)}";
             }
         }
     }
