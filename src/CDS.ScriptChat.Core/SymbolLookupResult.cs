@@ -17,4 +17,8 @@ public sealed record SymbolLookupResult
 
     /// <summary>Display signatures of the other overloads. Empty when the symbol has none.</summary>
     public IReadOnlyList<string> Overloads { get; init; } = [];
+
+    /// <summary>Gives the type name only, because the properties hold content (D17).</summary>
+    /// <returns>The type name.</returns>
+    public override string ToString() => nameof(SymbolLookupResult);
 }

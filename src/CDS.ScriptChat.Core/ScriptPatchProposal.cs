@@ -8,4 +8,9 @@ namespace CDS.ScriptChat.Core;
 /// </summary>
 /// <param name="Hunks">The find-and-replace hunks, in the order they must be applied.</param>
 /// <param name="Summary">A short description of what the change does.</param>
-public sealed record ScriptPatchProposal(IReadOnlyList<ScriptEditHunk> Hunks, string Summary);
+public sealed record ScriptPatchProposal(IReadOnlyList<ScriptEditHunk> Hunks, string Summary)
+{
+    /// <summary>Gives the type name only, because the properties hold content (D17).</summary>
+    /// <returns>The type name.</returns>
+    public override string ToString() => nameof(ScriptPatchProposal);
+}

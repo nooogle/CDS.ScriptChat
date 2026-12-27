@@ -476,9 +476,10 @@ in `CDS.ImageDisplay.Avalonia`, whose image panel that app will use:
 - **Step 1 is complete (2026-12-26): D32 and D33.** The trial folder was deleted in step 2,
   which took over its checks as tests; the code is in git history (#81).
 - **Step 2 is code complete (2026-12-26):** `ScriptChatPanel` in `CDS.ScriptChat.Avalonia`.
-  `ScriptChatController` needed no changes. Worth doing before 2.0, in a PR of its own: stop
-  `ChatTurn`, `ScriptDiffLine` and `ScriptEditHunk` printing their content from `ToString()`,
-  as `ChatTranscriptEntry` already does.
+  `ScriptChatController` needed no changes.
+- **Records that hold content print only their type name (2026-12-27, D17).** A record's
+  generated `ToString()` prints every property. A test fails if a new public record in Core
+  neither replaces it nor is listed as holding no content.
 - **Behaviour chosen in step 2:** a decision redraws its turn in place, with no follow-up line.
   Replies are followed only from the end of the transcript, but sending a prompt always scrolls
   to it. The panel is `IDisposable`, because leaving the visual tree may only be a tab change.

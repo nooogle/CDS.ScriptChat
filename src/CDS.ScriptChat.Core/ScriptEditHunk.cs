@@ -20,4 +20,9 @@ public sealed record ScriptEditHunk(
         + "script exactly once — include enough surrounding context to make it unique.")]
     string OldText,
     [property: Description("The text to replace it with.")]
-    string NewText);
+    string NewText)
+{
+    /// <summary>Gives the type name only, because the properties hold content (D17).</summary>
+    /// <returns>The type name.</returns>
+    public override string ToString() => nameof(ScriptEditHunk);
+}

@@ -20,4 +20,9 @@ public enum ScriptDiffLineKind
 /// </summary>
 /// <param name="Kind">Whether the line was added, removed, or left alone.</param>
 /// <param name="Text">The line itself, without any diff marker.</param>
-public sealed record ScriptDiffLine(ScriptDiffLineKind Kind, string Text);
+public sealed record ScriptDiffLine(ScriptDiffLineKind Kind, string Text)
+{
+    /// <summary>Gives the type name only, because the properties hold content (D17).</summary>
+    /// <returns>The type name.</returns>
+    public override string ToString() => nameof(ScriptDiffLine);
+}
