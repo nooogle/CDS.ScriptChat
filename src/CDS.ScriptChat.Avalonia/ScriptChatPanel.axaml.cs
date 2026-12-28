@@ -360,7 +360,7 @@ public partial class ScriptChatPanel : UserControl, IDisposable
             }
             else if (e.DataTransfer.TryGetBitmap() is { } bitmap)
             {
-                await AttachBitmapAsync(() => Task.FromResult<Bitmap?>(bitmap)).ConfigureAwait(true);
+                await Controller.AttachImageAsync(() => EncodeAsync(() => Task.FromResult<Bitmap?>(bitmap))).ConfigureAwait(true);
             }
         }
         catch (Exception ex)
@@ -392,30 +392,17 @@ public partial class ScriptChatPanel : UserControl, IDisposable
 
         e.Handled = true;
 
-        IStorageItem[]? files = null;
-        var hasOnlyBitmap = false;
-        try
+        // The controller does the looking, so that Enter cannot send the message in the meantime.
+        var foundImages = false;
+        await Controller.FindAndAttachImagesAsync(async () =>
         {
-            files = await ClipboardFiles(clipboard).ConfigureAwait(true);
-            hasOnlyBitmap = files is not { Length: > 0 }
-                && string.IsNullOrEmpty(await clipboard.TryGetTextAsync().ConfigureAwait(true))
-                && (await clipboard.GetDataFormatsAsync().ConfigureAwait(true)).Contains(DataFormat.Bitmap);
-        }
-        catch (Exception)
-        {
-            // Another app can have the clipboard locked. Nobody has asked for an image yet, so the
-            // text box gets its chance as if there were none.
-        }
+            var sources = await FindImagesAsync(clipboard).ConfigureAwait(true);
+            foundImages = sources.Count > 0;
+            return sources;
+        }).ConfigureAwait(true);
 
-        if (files is { Length: > 0 })
+        if (foundImages)
         {
-            await AttachFilesAsync(files).ConfigureAwait(true);
-            return;
-        }
-
-        if (hasOnlyBitmap)
-        {
-            await AttachBitmapAsync(() => clipboard.TryGetBitmapAsync()).ConfigureAwait(true);
             return;
         }
 
@@ -430,19 +417,45 @@ public partial class ScriptChatPanel : UserControl, IDisposable
         }
     }
 
-    private Task AttachFilesAsync(IReadOnlyList<IStorageItem> files) =>
-        Controller.AttachImagesAsync(files.Select(file => (Func<Task<Stream>>)(() => AttachableFiles.OpenAsync(file))));
-
-    /// <summary>Attaches a bitmap that has no file, such as a screenshot, as a PNG.</summary>
-    private Task AttachBitmapAsync(Func<Task<Bitmap?>> read) =>
-        Controller.AttachImageAsync(async () =>
+    /// <summary>Gives what opens each file on the clipboard, or its bitmap if there is no text.</summary>
+    private async Task<IReadOnlyList<Func<Task<Stream>>>> FindImagesAsync(IClipboard clipboard)
+    {
+        try
         {
-            using var bitmap = await read().ConfigureAwait(true) ?? throw new IOException("It is no longer there.");
-            var png = new MemoryStream();
-            await Task.Run(() => bitmap.Save(png, new PngBitmapEncoderOptions())).ConfigureAwait(true);
-            png.Position = 0;
-            return png;
-        });
+            if (await ClipboardFiles(clipboard).ConfigureAwait(true) is { Length: > 0 } files)
+            {
+                return Openers(files);
+            }
+
+            if (string.IsNullOrEmpty(await clipboard.TryGetTextAsync().ConfigureAwait(true))
+                && (await clipboard.GetDataFormatsAsync().ConfigureAwait(true)).Contains(DataFormat.Bitmap))
+            {
+                return [() => EncodeAsync(() => clipboard.TryGetBitmapAsync())];
+            }
+        }
+        catch (Exception)
+        {
+            // Another app can have the clipboard locked. Nobody has asked for an image yet, so the
+            // text box gets its chance as if there were none.
+        }
+
+        return [];
+    }
+
+    private Task AttachFilesAsync(IReadOnlyList<IStorageItem> files) => Controller.AttachImagesAsync(Openers(files));
+
+    private static IReadOnlyList<Func<Task<Stream>>> Openers(IReadOnlyList<IStorageItem> files) =>
+        [.. files.Select(file => (Func<Task<Stream>>)(() => AttachableFiles.OpenAsync(file)))];
+
+    /// <summary>Encodes a bitmap that has no file, such as a screenshot, as a PNG.</summary>
+    private static async Task<Stream> EncodeAsync(Func<Task<Bitmap?>> read)
+    {
+        using var bitmap = await read().ConfigureAwait(true) ?? throw new IOException("It is no longer there.");
+        var png = new MemoryStream();
+        await Task.Run(() => bitmap.Save(png, new PngBitmapEncoderOptions())).ConfigureAwait(true);
+        png.Position = 0;
+        return png;
+    }
 
     /// <summary>Has the controller report a failure as it would one of its own.</summary>
     private Task ReportAsync(Exception exception) =>

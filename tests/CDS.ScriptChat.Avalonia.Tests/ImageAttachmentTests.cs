@@ -193,6 +193,29 @@ public sealed class ImageAttachmentTests
     });
 
     [TestMethod]
+    public Task Paste_ThenEnterBeforeTheClipboardAnswers_DoesNotSendWithoutTheImage() => Ui.RunAsync(async () =>
+    {
+        var client = new FakeChatClient(FakeChatClient.Text("ok"));
+        using var folder = new TemporaryFolder();
+        using var harness = PanelHarness.With(client);
+        var file = await folder.AddAsync(harness.Window, "part.png", Pictures.Png(30, 20));
+        await harness.Window.Clipboard!.SetTextAsync("part.png");
+        var clipboard = new TaskCompletionSource<IStorageItem[]?>();
+        harness.Panel.ClipboardFiles = _ => clipboard.Task;
+        harness.Input.Focus();
+        harness.Window.KeyTextInput("What is this?");
+
+        Paste(harness);
+        harness.Window.Press(PhysicalKey.Enter);
+        client.ReceivedRequests.Should().BeEmpty();
+        clipboard.SetResult([file]);
+        await Ui.WaitUntilAsync(() => harness.Panel.Controller.Attachments.Count == 1);
+
+        harness.Input.Text.Should().Be("What is this?");
+        client.ReceivedRequests.Should().BeEmpty();
+    });
+
+    [TestMethod]
     public Task Paste_ClipboardCannotBeCheckedForImages_StillPastesText() => Ui.RunAsync(async () =>
     {
         using var harness = PanelHarness.WithReplies(1);
