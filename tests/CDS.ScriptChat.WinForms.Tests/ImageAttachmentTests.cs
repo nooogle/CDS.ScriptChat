@@ -425,7 +425,10 @@ public sealed class ImageAttachmentTests
     {
         using var font = new Font("Segoe UI", fontSize);
         _form.Font = font;
-        _form.ClientSize = new Size(width, (int)(560 * fontSize / 9));
+
+        // The panel and not the form, which Windows keeps no larger than the screen.
+        _panel.Dock = DockStyle.None;
+        _panel.Size = new Size(width, (int)(560 * fontSize / 9));
         _panel.HostImageProvider = () => null;
         for (var i = 0; i < 6; i++)
         {
