@@ -18,6 +18,12 @@ public sealed record ChatTurn
     public string? Text { get; init; }
 
     /// <summary>
+    /// Gets the images sent with the turn, oldest first. Empty for the assistant's turns. They are
+    /// held in memory for as long as the conversation is.
+    /// </summary>
+    public IReadOnlyList<ScriptChatImage> Attachments { get; init; } = [];
+
+    /// <summary>
     /// Gets the complete replacement script proposed by this turn, or <see langword="null"/> when
     /// it proposed no edit or proposed <see cref="ProposedHunks"/> instead.
     /// </summary>

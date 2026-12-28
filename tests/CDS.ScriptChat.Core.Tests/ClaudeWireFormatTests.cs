@@ -139,20 +139,16 @@ public sealed class ClaudeWireFormatTests
         call.Arguments["summary"]!.ToString().Should().Be("Bump x");
     }
 
-    /// <summary>
-    /// Builds an <see cref="IChatClient"/> the same way <c>ScriptChatClientFactory.CreateClaudeClient</c>
-    /// does, but pointed at a fake transport instead of the network.
-    /// </summary>
+    /// <summary>Builds the client production code uses, pointed at a fake transport.</summary>
     private static IChatClient BuildWireLevelClaudeChatClient(
-        string modelId, int maxOutputTokens, RecordingHttpMessageHandler handler)
-    {
-        var client = new AnthropicClient
-        {
-            ApiKey = "test-key",
-            HttpClient = new HttpClient(handler),
-            MaxRetries = 0,
-        };
-
-        return client.AsIChatClient(modelId, maxOutputTokens);
-    }
+        string modelId, int maxOutputTokens, RecordingHttpMessageHandler handler) =>
+        ScriptChatClientFactory.CreateClaudeClient(
+            new ScriptChatClientOptions
+            {
+                Provider = ScriptChatProvider.Claude,
+                ApiKey = "test-key",
+                ModelId = modelId,
+                MaxOutputTokens = maxOutputTokens,
+            },
+            handler);
 }

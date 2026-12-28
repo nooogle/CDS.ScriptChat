@@ -33,11 +33,13 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     private const string AwaitingDecisionStatus = "Accept or reject the edit to continue.";
 
     private readonly ObservableCollection<ChatTranscriptEntry> _transcript = [];
+    private readonly ObservableCollection<ScriptChatImage> _attachments = [];
     private readonly PromptRecall _recall = new();
     private ScriptChatSession? _session;
     private ILoggerFactory? _loggerFactory;
     private ILogger _logger = NullLogger.Instance;
     private Func<string>? _scriptTextProvider;
+    private Func<ScriptChatImage?>? _hostImageProvider;
     private string _inputText = string.Empty;
     private string _statusText = "Not configured.";
 
@@ -63,6 +65,7 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     public ScriptChatController()
     {
         Transcript = new ReadOnlyObservableCollection<ChatTranscriptEntry>(_transcript);
+        Attachments = new ReadOnlyObservableCollection<ScriptChatImage>(_attachments);
     }
 
     /// <inheritdoc />
@@ -104,6 +107,28 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     /// nothing.
     /// </remarks>
     public Action<string>? ScriptTextSetter { get; set; }
+
+    /// <summary>
+    /// Gets or sets the callback that returns the image the host is showing, or
+    /// <see langword="null"/> from it when there is none at the moment. Leaving this unset means
+    /// the host has no image to offer.
+    /// </summary>
+    /// <remarks>
+    /// Called only when the user asks for that image, and the user sees it before it is sent.
+    /// </remarks>
+    public Func<ScriptChatImage?>? HostImageProvider
+    {
+        get => _hostImageProvider;
+        set
+        {
+            _hostImageProvider = value;
+            OnPropertyChanged(nameof(HostImageProvider));
+            OnPropertyChanged(nameof(CanAttachHostImage));
+        }
+    }
+
+    /// <summary>Gets a value indicating whether the host can offer an image.</summary>
+    public bool CanAttachHostImage => HostImageProvider is not null;
 
     /// <summary>
     /// Gets or sets the factory the controller logs through. <see langword="null"/> — the
@@ -158,6 +183,12 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     /// that turn's entry, and attaching another conversation resets the collection.
     /// </summary>
     public ReadOnlyObservableCollection<ChatTranscriptEntry> Transcript { get; }
+
+    /// <summary>
+    /// Gets the images that will go with the next message. Like <see cref="InputText"/>, they stay
+    /// when another conversation is attached.
+    /// </summary>
+    public ReadOnlyObservableCollection<ScriptChatImage> Attachments { get; }
 
     /// <summary>Gets a value indicating whether there is a conversation and a script to talk about.</summary>
     public bool IsReady => _session is not null && ScriptTextProvider is not null;
@@ -341,7 +372,107 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>
-    /// Sends <see cref="InputText"/> as the next turn. Does nothing when it is blank or
+    /// Adds an image to go with the next message. If the conversation cannot hold it, says why on
+    /// the status line.
+    /// </summary>
+    /// <param name="image">The image to add.</param>
+    /// <returns><see langword="true"/> if it was added.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="image"/> is <see langword="null"/>.</exception>
+    public bool AttachImage(ScriptChatImage image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+
+        ScriptChatImage[] wanted = [.. _attachments, image];
+        var excess = _session is null
+            ? ScriptChatImageLimits.DescribeExcess(wanted.Length, wanted.Sum(each => (long)each.Data.Length))
+            : _session.DescribeImageExcess(wanted);
+
+        if (excess is not null)
+        {
+            RefuseImage(excess, image.Data.Length);
+            return false;
+        }
+
+        _attachments.Add(image);
+        _logger.ImageAttached(image.MediaType, image.Data.Length, _attachments.Count);
+
+        // Takes away the reason an earlier image was refused, but not what a turn is doing.
+        if (IsReady && !IsSending)
+        {
+            StatusText = IdleStatusText;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Reads an image, such as a file the user chose, and adds it to go with the next message. Its
+    /// type is worked out from its bytes. If it cannot be read or sent, says why on the status line.
+    /// </summary>
+    /// <param name="open">Opens the image. The stream is disposed once it has been read.</param>
+    /// <returns><see langword="true"/> if it was added.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="open"/> is <see langword="null"/>.</exception>
+    public async Task<bool> AttachImageAsync(Func<Task<Stream>> open)
+    {
+        ArgumentNullException.ThrowIfNull(open);
+
+        ReadOnlyMemory<byte> data;
+        try
+        {
+            using var stream = await open().ConfigureAwait(true);
+            data = await ReadUpToLimitAsync(stream).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            // Not logged itself, because its message can hold a file's name.
+            _logger.ImageReadFailed(ex.GetType().Name, ex.HResult);
+            StatusText = $"The image could not be read: {ex.Message}";
+            return false;
+        }
+
+        if (!ScriptChatImage.TryCreate(data, out var image, out var problem))
+        {
+            RefuseImage(problem, data.Length);
+            return false;
+        }
+
+        return AttachImage(image);
+    }
+
+    /// <summary>
+    /// Adds the image from <see cref="HostImageProvider"/> to go with the next message. If there is
+    /// none, says so on the status line.
+    /// </summary>
+    /// <returns><see langword="true"/> if it was added.</returns>
+    public bool AttachHostImage()
+    {
+        ScriptChatImage? image;
+        try
+        {
+            image = HostImageProvider?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            _logger.ImageReadFailed(ex.GetType().Name, ex.HResult);
+            StatusText = $"The image could not be read: {ex.Message}";
+            return false;
+        }
+
+        if (image is null)
+        {
+            StatusText = "There is no image to attach at the moment.";
+            return false;
+        }
+
+        return AttachImage(image);
+    }
+
+    /// <summary>Takes an image out of <see cref="Attachments"/>, so that it is not sent.</summary>
+    /// <param name="image">The image to remove. Ignored if it is not attached.</param>
+    public void RemoveAttachment(ScriptChatImage image) => _attachments.Remove(image);
+
+    /// <summary>
+    /// Sends <see cref="InputText"/> and <see cref="Attachments"/> as the next turn. Does nothing when it is blank or
     /// <see cref="CanSend"/> is <see langword="false"/>.
     /// </summary>
     /// <param name="cancellationToken">Cancels the turn.</param>
@@ -352,7 +483,8 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     /// </returns>
     /// <remarks>
     /// Never throws for a failed turn: the failure is shown in the transcript, and the prompt is
-    /// put back unless the user has typed something else since.
+    /// put back unless the user has typed something else since. So are the images, unless the user
+    /// has typed or attached anything since, so that they never join a message they were not meant for.
     /// </remarks>
     public async Task<bool> SendAsync(CancellationToken cancellationToken = default)
     {
@@ -370,10 +502,25 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
         if (userMessage.Length == 0)
         {
             _logger.SendIgnored("the input box is empty");
+            if (_attachments.Count > 0)
+            {
+                StatusText = "Type a message to go with the image.";
+            }
+
+            return false;
+        }
+
+        // Checked when each was attached, but perhaps for another conversation.
+        ScriptChatImage[] images = [.. _attachments];
+        if (_session.DescribeImageExcess(images) is { } excess)
+        {
+            _logger.SendIgnored("the conversation cannot hold the attached images");
+            StatusText = excess;
             return false;
         }
 
         IsSending = true;
+        _attachments.Clear();
         InputText = string.Empty;
         _recall.Reset();
         RaiseStateChanged();
@@ -395,10 +542,10 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
             _logger.SendRequested(userMessage.Length, script.Length);
 
             _transcript.Add(ChatTranscriptEntry.ForTurn(
-                new ChatTurn { Role = ChatTurnRole.User, Text = userMessage },
+                new ChatTurn { Role = ChatTurnRole.User, Text = userMessage, Attachments = images },
                 script));
 
-            var result = await session.SendAsync(userMessage, script, cancellationToken).ConfigureAwait(true);
+            var result = await session.SendAsync(userMessage, script, images, cancellationToken).ConfigureAwait(true);
 
             _logger.SendCompleted(
                 stopwatch.ElapsedMilliseconds,
@@ -424,7 +571,7 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
                 return true;
             }
 
-            _transcript.Add(ChatTranscriptEntry.ForFailure($"That turn failed: {ProviderFailure.Describe(ex)}"));
+            _transcript.Add(ChatTranscriptEntry.ForFailure($"That turn failed: {ProviderFailure.DescribeTurn(ex, images.Length > 0)}"));
             StatusText = "Last turn failed.";
 
             // The input was cleared before the call; put the prompt back so a retry is one
@@ -432,6 +579,14 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
             if (InputText.Length == 0)
             {
                 InputText = userMessage;
+
+                if (_attachments.Count == 0)
+                {
+                    foreach (var image in images)
+                    {
+                        _attachments.Add(image);
+                    }
+                }
             }
         }
         finally
@@ -531,6 +686,31 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     /// <summary>What the status line says when a provider is configured and nothing is happening.</summary>
     internal static string DescribeReady(ScriptChatClientOptions options) =>
         $"Ready · {options.Provider} · {options.ModelId}";
+
+    /// <summary>
+    /// Reads no further than one byte past the limit, which is enough to know that an image is too
+    /// large without holding all of it.
+    /// </summary>
+    private static async Task<ReadOnlyMemory<byte>> ReadUpToLimitAsync(Stream stream)
+    {
+        using var data = new MemoryStream();
+        var buffer = new byte[81_920];
+        int read;
+
+        while (data.Length <= ScriptChatImageLimits.MaxBytesPerImage
+            && (read = await stream.ReadAsync(buffer).ConfigureAwait(true)) > 0)
+        {
+            data.Write(buffer, 0, read);
+        }
+
+        return data.ToArray();
+    }
+
+    private void RefuseImage(string reason, int byteLength)
+    {
+        _logger.ImageRefused(byteLength, _attachments.Count);
+        StatusText = reason;
+    }
 
     private void ShowReply(ScriptChatSession session, string script)
     {

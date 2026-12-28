@@ -35,6 +35,7 @@ public sealed class RecordToStringTests
             ProposedCode = Content,
             ProposedHunks = [s_hunk],
             EditSummary = Content,
+            Attachments = [TestImages.PngImage()],
         }],
         [new AssistantTurnResult
         {

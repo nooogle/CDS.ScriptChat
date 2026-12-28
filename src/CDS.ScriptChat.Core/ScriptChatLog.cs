@@ -98,6 +98,13 @@ internal static partial class ScriptChatLog
     public static partial void TurnRejectedAsOverlapping(this ILogger logger, int turnIndex);
 
     [LoggerMessage(
+        EventId = 1017,
+        EventName = "TurnImages",
+        Level = LogLevel.Information,
+        Message = "Turn {TurnIndex} carries images. Images={ImageCount} ImageBytes={ImageBytes}")]
+    public static partial void TurnImages(this ILogger logger, int turnIndex, int imageCount, long imageBytes);
+
+    [LoggerMessage(
         EventId = 1020,
         EventName = "SymbolLookupRequested",
         Level = LogLevel.Information,
@@ -285,6 +292,27 @@ internal static partial class ScriptChatLog
         Level = LogLevel.Error,
         Message = "Send failed after {ElapsedMs}ms; the failure was shown in the transcript. ErrorType={ErrorType} StatusCode={StatusCode}")]
     public static partial void SendFailed(this ILogger logger, long elapsedMs, string errorType, int statusCode);
+
+    [LoggerMessage(
+        EventId = 2014,
+        EventName = "ImageAttached",
+        Level = LogLevel.Information,
+        Message = "Image attached. MediaType={MediaType} ByteLength={ByteLength} Attached={AttachedCount}")]
+    public static partial void ImageAttached(this ILogger logger, string mediaType, int byteLength, int attachedCount);
+
+    [LoggerMessage(
+        EventId = 2015,
+        EventName = "ImageRefused",
+        Level = LogLevel.Warning,
+        Message = "An image was not attached: it is empty, too large, of an unsupported type, or more than the conversation can hold. ByteLength={ByteLength} Attached={AttachedCount}")]
+    public static partial void ImageRefused(this ILogger logger, int byteLength, int attachedCount);
+
+    [LoggerMessage(
+        EventId = 2016,
+        EventName = "ImageReadFailed",
+        Level = LogLevel.Warning,
+        Message = "An image could not be read, so it was not attached. ErrorType={ErrorType} ErrorCode={ErrorCode}")]
+    public static partial void ImageReadFailed(this ILogger logger, string errorType, int errorCode);
 
     [LoggerMessage(
         EventId = 2020,
