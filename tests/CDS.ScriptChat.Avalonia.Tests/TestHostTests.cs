@@ -62,9 +62,22 @@ public sealed class TestHostTests
         return Task.CompletedTask;
     });
 
-    private static TestHostWindow Show(CapturingLoggerProvider logs, DemoConversation demo)
+    [TestMethod]
+    public Task KeyAlreadySaved_ChatIsReadyWithoutApplyingItAgain() => Ui.RunAsync(() =>
     {
-        var window = new TestHostWindow(logs, logFilePath: null, keyStore: null, demo);
+        using var logs = new CapturingLoggerProvider();
+        var store = new FakeApiKeyStore { [ScriptChatProvider.Claude] = "zebra-key" };
+        var window = Show(logs, DemoConversation.None, store);
+
+        window.All<ScriptChatPanel>().Single().IsReady.Should().BeTrue();
+        window.Find<TextBox>("_inputTextBox").IsEffectivelyEnabled.Should().BeTrue();
+        window.Close();
+        return Task.CompletedTask;
+    });
+
+    private static TestHostWindow Show(CapturingLoggerProvider logs, DemoConversation demo, IApiKeyStore? keyStore = null)
+    {
+        var window = new TestHostWindow(logs, logFilePath: null, keyStore, demo);
         window.Show();
         Ui.Settle();
         return window;

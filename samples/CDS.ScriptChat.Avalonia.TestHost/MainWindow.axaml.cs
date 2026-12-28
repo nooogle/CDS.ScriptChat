@@ -75,6 +75,12 @@ public partial class MainWindow : Window
         _settingsPanel.ConfigurationApplied += OnConfigurationApplied;
         _settingsPanel.KeyStore = keyStore;
 
+        // A key saved by an earlier run is used straight away, as ScriptChatHostPanel would.
+        if (_settingsPanel.HasApiKey)
+        {
+            ConfigureChat(_settingsPanel.BuildClientOptions());
+        }
+
         _logger.LogInformation(
             "Test host started. LogFile={LogFile} StarterScriptLength={StarterScriptLength}",
             logFilePath ?? "(none)",
@@ -105,7 +111,9 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    private void OnConfigurationApplied(object? sender, ScriptChatConfigurationEventArgs e)
+    private void OnConfigurationApplied(object? sender, ScriptChatConfigurationEventArgs e) => ConfigureChat(e.ClientOptions);
+
+    private void ConfigureChat(ScriptChatClientOptions clientOptions)
     {
         // scriptchat.context.md, read from beside the executable (D12).
         var orientation = HostOrientationResolver.Resolve(
@@ -115,7 +123,7 @@ public partial class MainWindow : Window
 
         _lookupListBox.Items.Clear();
         _chatPanel.Configure(
-            e.ClientOptions,
+            clientOptions,
             new ScriptChatSessionOptions
             {
                 SymbolLookup = _symbolLookup,
