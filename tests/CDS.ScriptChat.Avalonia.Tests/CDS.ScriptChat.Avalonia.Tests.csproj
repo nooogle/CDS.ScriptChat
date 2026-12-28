@@ -26,6 +26,8 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\src\CDS.ScriptChat.Avalonia\CDS.ScriptChat.Avalonia.csproj" />
+		<ProjectReference Include="..\..\samples\CDS.ScriptChat.Avalonia.SampleApp\CDS.ScriptChat.Avalonia.SampleApp.csproj" />
+		<ProjectReference Include="..\..\samples\CDS.ScriptChat.Avalonia.TestHost\CDS.ScriptChat.Avalonia.TestHost.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

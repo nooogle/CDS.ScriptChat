@@ -1,0 +1,28 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:chat="using:CDS.ScriptChat.Avalonia"
+        xmlns:editor="using:CDS.CSharpScript2.AvaloniaEditor"
+        x:Class="CDS.ScriptChat.SampleApp.MainWindow"
+        Title="Widget inspection: CDS.ScriptChat sample"
+        Width="1180" Height="720" MinWidth="700" MinHeight="400">
+  <Grid ColumnDefinitions="*,Auto,460" Margin="10">
+
+    <Grid RowDefinitions="Auto,3*,Auto,*" RowSpacing="6">
+      <Button x:Name="_runButton" Content="▶ Run" HotKey="F5" ToolTip.Tip="Run the script (F5)" Click="OnRunButtonClick" />
+      <editor:AvaloniaScriptEditor x:Name="_scriptEditor" Grid.Row="1" />
+      <GridSplitter Grid.Row="2" Height="5" ResizeDirection="Rows" />
+      <TextBox x:Name="_outputTextBox"
+               Grid.Row="3"
+               IsReadOnly="True"
+               AcceptsReturn="True"
+               PlaceholderText="Script output"
+               FontFamily="Cascadia Mono, Menlo, Consolas, monospace"
+               AutomationProperties.Name="Script output" />
+    </Grid>
+
+    <GridSplitter Grid.Column="1" Width="5" Margin="4,0" ResizeDirection="Columns" />
+
+    <!-- The whole of the chat UI. -->
+    <chat:ScriptChatHostPanel x:Name="_chatPanel" Grid.Column="2" />
+  </Grid>
+</Window>

@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/samples/">
+    <Project Path="samples/CDS.ScriptChat.Avalonia.SampleApp/CDS.ScriptChat.Avalonia.SampleApp.csproj" />
+    <Project Path="samples/CDS.ScriptChat.Avalonia.TestHost/CDS.ScriptChat.Avalonia.TestHost.csproj" />
     <Project Path="samples/CDS.ScriptChat.SampleApp/CDS.ScriptChat.SampleApp.csproj" />
     <Project Path="samples/CDS.ScriptChat.TestHost/CDS.ScriptChat.TestHost.csproj" />
   </Folder>

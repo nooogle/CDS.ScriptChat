@@ -5,6 +5,48 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "Debug Avalonia SampleApp",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-avalonia-sampleapp",
+            // The app's own launcher, not the .dll: started through dotnet, it would share its Keychain
+            // items with everything else started that way.
+            "program": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.SampleApp/bin/Debug/net10.0/CDS.ScriptChat.Avalonia.SampleApp",
+            "windows": { "program": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.SampleApp/bin/Debug/net10.0/CDS.ScriptChat.Avalonia.SampleApp.exe" },
+            "args": [],
+            "cwd": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.SampleApp/bin/Debug/net10.0",
+            "console": "internalConsole",
+            "stopAtEntry": false
+        },
+        {
+            "name": "Debug Avalonia TestHost",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-avalonia-testhost",
+            // The app's own launcher, not the .dll: started through dotnet, it would share its Keychain
+            // items with everything else started that way.
+            "program": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.TestHost/bin/Debug/net10.0/CDS.ScriptChat.Avalonia.TestHost",
+            "windows": { "program": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.TestHost/bin/Debug/net10.0/CDS.ScriptChat.Avalonia.TestHost.exe" },
+            "args": [],
+            "cwd": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.TestHost/bin/Debug/net10.0",
+            "console": "internalConsole",
+            "stopAtEntry": false
+        },
+        {
+            "name": "Debug Avalonia TestHost (patch demo)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-avalonia-testhost",
+            // The app's own launcher, not the .dll: started through dotnet, it would share its Keychain
+            // items with everything else started that way.
+            "program": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.TestHost/bin/Debug/net10.0/CDS.ScriptChat.Avalonia.TestHost",
+            "windows": { "program": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.TestHost/bin/Debug/net10.0/CDS.ScriptChat.Avalonia.TestHost.exe" },
+            "args": ["--demo=patch"],
+            "cwd": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.TestHost/bin/Debug/net10.0",
+            "console": "internalConsole",
+            "stopAtEntry": false
+        },
+        {
             "name": "Debug SampleApp",
             "type": "coreclr",
             "request": "launch",

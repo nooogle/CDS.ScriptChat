@@ -1,0 +1,35 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:chat="using:CDS.ScriptChat.Avalonia"
+        x:Class="CDS.ScriptChat.TestHost.MainWindow"
+        Title="CDS.ScriptChat Avalonia test host"
+        Width="1180" Height="800" MinWidth="700" MinHeight="600">
+  <Grid ColumnDefinitions="*,Auto,560" Margin="10">
+
+    <Grid RowDefinitions="Auto,*" RowSpacing="6">
+      <TextBlock Text="Script: a plain TextBox, so the library stays editor-agnostic" TextTrimming="CharacterEllipsis" />
+      <TextBox x:Name="_scriptTextBox"
+               Grid.Row="1"
+               AcceptsReturn="True"
+               AcceptsTab="True"
+               FontFamily="Cascadia Mono, Menlo, Consolas, monospace"
+               AutomationProperties.Name="Script" />
+    </Grid>
+
+    <GridSplitter Grid.Column="1" Width="5" Margin="4,0" ResizeDirection="Columns" />
+
+    <Grid Grid.Column="2" RowDefinitions="Auto,*,Auto,110,Auto" RowSpacing="8">
+      <chat:ScriptChatSettingsPanel x:Name="_settingsPanel" />
+      <chat:ScriptChatPanel x:Name="_chatPanel" Grid.Row="1" />
+      <TextBlock Grid.Row="2" Text="lookup_symbol calls (this host's own provider)" />
+      <ListBox x:Name="_lookupListBox" Grid.Row="3" AutomationProperties.Name="Symbol lookups" />
+      <Button x:Name="_logFileButton"
+              Grid.Row="4"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Left"
+              Click="OnLogFileButtonClick">
+        <TextBlock x:Name="_logFileText" TextTrimming="PrefixCharacterEllipsis" />
+      </Button>
+    </Grid>
+  </Grid>
+</Window>
