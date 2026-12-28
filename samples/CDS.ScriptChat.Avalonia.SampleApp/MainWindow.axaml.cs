@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 
 using CDS.CSharpScript2;
+using CDS.ScriptChat.Core;
 
 namespace CDS.ScriptChat.SampleApp;
 
@@ -14,8 +15,8 @@ namespace CDS.ScriptChat.SampleApp;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The whole integration is <see cref="InitializeChat"/> — two calls — and one element in the
-/// XAML. Everything else here is the app's own business: running the script and showing its output.
+/// The whole integration is <see cref="InitializeChat"/> — two calls and an optional image — and one element in
+/// the XAML. Everything else here is the app's own business: running the script and showing its output.
 /// </para>
 /// <para>
 /// Bring your own key. Nothing ships with this sample; the chat stays switched off until you enter
@@ -71,13 +72,17 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The entire integration: tell the panel how to read and write the script, and which type
-    /// describes what a script can reach.
+    /// The entire integration: tell the panel how to read and write the script, which type
+    /// describes what a script can reach, and what image the app is showing.
     /// </summary>
     /// <remarks>
     /// <c>api: typeof(ScriptGlobals)</c> does two jobs. It generates the list of what exists for the
     /// system prompt, and it answers <c>lookup_symbol</c> with real signatures and documentation. The
     /// prose above that list comes from <c>scriptchat.context.md</c>, beside the executable.
+    /// <para>
+    /// The image is optional. Offering one adds an <b>Attach current image</b> button, and it is
+    /// drawn only when the user presses that.
+    /// </para>
     /// </remarks>
     private void InitializeChat(string applicationName)
     {
@@ -86,6 +91,8 @@ public partial class MainWindow : Window
             read: () => _scriptEditor.Script,
             write: script => _scriptEditor.Script = script,
             api: typeof(ScriptGlobals));
+
+        _chatPanel.HostImageProvider = () => new ScriptChatImage(_fixtureView.ToPng(), "image/png");
 
         _chatPanel.UseStoredKey(applicationName);
     }

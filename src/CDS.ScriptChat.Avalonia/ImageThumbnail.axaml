@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="CDS.ScriptChat.Avalonia.ImageThumbnail"
+             x:ClassModifier="internal"
+             HorizontalAlignment="Left"
+             VerticalAlignment="Top">
+
+  <Border BorderBrush="#60808080" BorderThickness="1" CornerRadius="3" ClipToBounds="True">
+    <Panel MinWidth="24" MinHeight="24">
+      <Image x:Name="_picture"
+             Stretch="Uniform"
+             StretchDirection="DownOnly"
+             AutomationProperties.Name="Attached image" />
+      <TextBlock x:Name="_problem"
+                 Text="No preview"
+                 IsVisible="False"
+                 FontStyle="Italic"
+                 Margin="6"
+                 TextWrapping="Wrap" />
+    </Panel>
+  </Border>
+</UserControl>

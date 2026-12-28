@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Logging;
+using Avalonia.Platform.Storage;
 
 using AwesomeAssertions;
 
@@ -57,6 +58,16 @@ public sealed class AvaloniaLogFilterTests
         ]);
         harness.Panel.ScriptTextSetter = _ => throw new InvalidOperationException(Marker);
         harness.Panel.ReadyStatus = Marker;
+
+        // A file name is content too, and so is what the system says when a file cannot be read.
+        using var folder = new TemporaryFolder();
+        var file = await folder.AddAsync(harness.Window, $"{Marker}.png", Pictures.Png(30, 20));
+        harness.Panel.FilePicker = () => throw new IOException(Marker);
+        harness.Window.Click(harness.Panel.Find<Button>("_attachButton"));
+        await Ui.WaitUntilAsync(() => harness.Status.Contains(Marker, StringComparison.Ordinal));
+        harness.Panel.FilePicker = () => Task.FromResult<IReadOnlyList<IStorageItem>>([file]);
+        harness.Window.Click(harness.Panel.Find<Button>("_attachButton"));
+        await Ui.WaitUntilAsync(() => harness.Panel.Controller.Attachments.Count == 1);
 
         await harness.AskAsync($"{Marker} one");
         await harness.AskAsync($"{Marker} two");

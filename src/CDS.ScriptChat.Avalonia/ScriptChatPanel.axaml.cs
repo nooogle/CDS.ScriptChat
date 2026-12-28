@@ -6,7 +6,10 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
 
 using CDS.ScriptChat.Core;
 
@@ -49,9 +52,13 @@ public partial class ScriptChatPanel : UserControl, IDisposable
         AvaloniaLogFilter.EnsureInstalled();
     }
 
+    /// <summary>Whether a paste is the text box's own, asked for by <see cref="OnInputPasting"/>.</summary>
+    private bool _isPastingText;
+
     /// <summary>Initialises a new instance of the <see cref="ScriptChatPanel"/> class.</summary>
     public ScriptChatPanel()
     {
+        FilePicker = () => AttachableFiles.PickAsync(this);
         AvaloniaLogFilter.EnsureInstalled();
 
         // Subscribed before the bindings, so that the log filter has been checked by the time a
@@ -100,6 +107,21 @@ public partial class ScriptChatPanel : UserControl, IDisposable
     }
 
     /// <summary>
+    /// Gets or sets the callback that returns the image the host is showing, or
+    /// <see langword="null"/> from it when there is none at the moment. Setting it adds an
+    /// <b>Attach current image</b> button.
+    /// </summary>
+    /// <remarks>
+    /// Called only when the user presses that button. The image is then shown beside the input box
+    /// and is not sent until the user sends a message.
+    /// </remarks>
+    public Func<ScriptChatImage?>? HostImageProvider
+    {
+        get => Controller.HostImageProvider;
+        set => Controller.HostImageProvider = value;
+    }
+
+    /// <summary>
     /// Gets or sets the factory the panel logs through. <see langword="null"/> — the default —
     /// disables logging.
     /// </summary>
@@ -137,6 +159,12 @@ public partial class ScriptChatPanel : UserControl, IDisposable
 
     /// <summary>Gets or sets what opens a link, so that tests never start a browser.</summary>
     internal Func<string, Task<int>> LinkLauncher { get; set; } = LinkOpener.OpenAsync;
+
+    /// <summary>Gets or sets what asks the user for files, so that tests never open a dialogue.</summary>
+    internal Func<Task<IReadOnlyList<IStorageItem>>> FilePicker { get; set; }
+
+    /// <summary>Gets or sets what looks for files on the clipboard, so that a test can make it fail.</summary>
+    internal Func<IClipboard, Task<IStorageItem[]?>> ClipboardFiles { get; set; } = clipboard => clipboard.TryGetFilesAsync();
 
     /// <summary>
     /// Builds a client and a fresh session with default options, and attaches it.
@@ -275,7 +303,150 @@ public partial class ScriptChatPanel : UserControl, IDisposable
 
     private void OnInputText(object? sender, TextInputEventArgs e) => AvaloniaLogFilter.EnsureInstalled();
 
-    private void OnInputPasting(object? sender, RoutedEventArgs e) => AvaloniaLogFilter.EnsureInstalled();
+    private async void OnAttachButtonClick(object? sender, RoutedEventArgs e)
+    {
+        IReadOnlyList<IStorageItem> files;
+        try
+        {
+            files = await FilePicker().ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            await ReportAsync(ex).ConfigureAwait(true);
+            return;
+        }
+
+        await AttachFilesAsync(files).ConfigureAwait(true);
+        _inputTextBox.Focus();
+    }
+
+    private void OnAttachHostImageButtonClick(object? sender, RoutedEventArgs e)
+    {
+        Controller.AttachHostImage();
+        _inputTextBox.Focus();
+    }
+
+    private void OnRemoveButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ScriptChatImage image })
+        {
+            Controller.RemoveAttachment(image);
+            _inputTextBox.Focus();
+        }
+    }
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        // Anything else is left unhandled, so that the host can still take it.
+        e.Handled = CanTake(e.DataTransfer);
+        e.DragEffects = e.Handled ? e.DragEffects & DragDropEffects.Copy : DragDropEffects.None;
+    }
+
+    private async void OnDrop(object? sender, DragEventArgs e)
+    {
+        if (!CanTake(e.DataTransfer))
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        try
+        {
+            // Everything is taken out now, because the data is gone once this handler has yielded.
+            if (e.DataTransfer.TryGetFiles() is { Length: > 0 } files)
+            {
+                await AttachFilesAsync(files).ConfigureAwait(true);
+            }
+            else if (e.DataTransfer.TryGetBitmap() is { } bitmap)
+            {
+                await AttachBitmapAsync(() => Task.FromResult<Bitmap?>(bitmap)).ConfigureAwait(true);
+            }
+        }
+        catch (Exception ex)
+        {
+            await ReportAsync(ex).ConfigureAwait(true);
+        }
+    }
+
+    private bool CanTake(IDataTransfer data) =>
+        Controller.CanSend && (data.Contains(DataFormat.File) || data.Contains(DataFormat.Bitmap));
+
+    /// <summary>
+    /// Attaches what is pasted if it is an image, and otherwise lets the text box have it.
+    /// </summary>
+    /// <remarks>
+    /// Files come first, because macOS puts a copied file's name beside it as text. Then text,
+    /// because spreadsheets put a picture of the copied cells beside it. The clipboard can only be
+    /// read asynchronously, by which time the text box would have pasted, so it is always stopped
+    /// and asked to paste again if the text is wanted.
+    /// </remarks>
+    private async void OnInputPasting(object? sender, RoutedEventArgs e)
+    {
+        AvaloniaLogFilter.EnsureInstalled();
+
+        if (_isPastingText || (e as PastingFromClipboardEventArgs)?.Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        IStorageItem[]? files = null;
+        var hasOnlyBitmap = false;
+        try
+        {
+            files = await ClipboardFiles(clipboard).ConfigureAwait(true);
+            hasOnlyBitmap = files is not { Length: > 0 }
+                && string.IsNullOrEmpty(await clipboard.TryGetTextAsync().ConfigureAwait(true))
+                && (await clipboard.GetDataFormatsAsync().ConfigureAwait(true)).Contains(DataFormat.Bitmap);
+        }
+        catch (Exception)
+        {
+            // Another app can have the clipboard locked. Nobody has asked for an image yet, so the
+            // text box gets its chance as if there were none.
+        }
+
+        if (files is { Length: > 0 })
+        {
+            await AttachFilesAsync(files).ConfigureAwait(true);
+            return;
+        }
+
+        if (hasOnlyBitmap)
+        {
+            await AttachBitmapAsync(() => clipboard.TryGetBitmapAsync()).ConfigureAwait(true);
+            return;
+        }
+
+        _isPastingText = true;
+        try
+        {
+            _inputTextBox.Paste();
+        }
+        finally
+        {
+            _isPastingText = false;
+        }
+    }
+
+    private Task AttachFilesAsync(IReadOnlyList<IStorageItem> files) =>
+        Controller.AttachImagesAsync(files.Select(file => (Func<Task<Stream>>)(() => AttachableFiles.OpenAsync(file))));
+
+    /// <summary>Attaches a bitmap that has no file, such as a screenshot, as a PNG.</summary>
+    private Task AttachBitmapAsync(Func<Task<Bitmap?>> read) =>
+        Controller.AttachImageAsync(async () =>
+        {
+            using var bitmap = await read().ConfigureAwait(true) ?? throw new IOException("It is no longer there.");
+            var png = new MemoryStream();
+            await Task.Run(() => bitmap.Save(png, new PngBitmapEncoderOptions())).ConfigureAwait(true);
+            png.Position = 0;
+            return png;
+        });
+
+    /// <summary>Has the controller report a failure as it would one of its own.</summary>
+    private Task ReportAsync(Exception exception) =>
+        Controller.AttachImageAsync(() => Task.FromException<Stream>(exception));
 
     private async void OnInputKeyDown(object? sender, KeyEventArgs e)
     {

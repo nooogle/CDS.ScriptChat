@@ -38,6 +38,7 @@
 		<Compile Include="..\CDS.ScriptChat.Core.Tests\SampleScriptTypes.cs" Link="SampleScriptTypes.cs" />
 		<Compile Include="..\CDS.ScriptChat.Core.Tests\QuotingProvider.cs" Link="QuotingProvider.cs" />
 		<Compile Include="..\CDS.ScriptChat.Core.Tests\FakeChatClient.cs" Link="FakeChatClient.cs" />
+		<Compile Include="..\CDS.ScriptChat.Core.Tests\TestImages.cs" Link="TestImages.cs" />
 		<Compile Include="..\CDS.ScriptChat.Core.Tests\HeldChatClient.cs" Link="HeldChatClient.cs" />
 		<Compile Include="..\CDS.ScriptChat.Core.Tests\CapturingLoggerProvider.cs" Link="CapturingLoggerProvider.cs" />
 	</ItemGroup>

@@ -79,6 +79,21 @@ public partial class ScriptChatHostPanel : UserControl, IDisposable
     }
 
     /// <summary>
+    /// Gets or sets the callback that returns the image the host is showing, or
+    /// <see langword="null"/> from it when there is none at the moment. Setting it adds an
+    /// <b>Attach current image</b> button, whichever script is selected.
+    /// </summary>
+    /// <remarks>
+    /// Called only when the user presses that button. The image is then shown beside the input box
+    /// and is not sent until the user sends a message.
+    /// </remarks>
+    public Func<ScriptChatImage?>? HostImageProvider
+    {
+        get => _chatPanel.HostImageProvider;
+        set => _chatPanel.HostImageProvider = value;
+    }
+
+    /// <summary>
     /// Gets where API keys are kept, once <see cref="UseStoredKey(string)"/> has been called.
     /// <see langword="null"/> when the host manages keys itself.
     /// </summary>

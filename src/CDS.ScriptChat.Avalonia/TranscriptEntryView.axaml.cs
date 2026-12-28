@@ -5,7 +5,7 @@ using CDS.ScriptChat.Core;
 
 namespace CDS.ScriptChat.Avalonia;
 
-/// <summary>One turn in the transcript: its caption, the text, and a proposed edit's diff.</summary>
+/// <summary>One turn in the transcript: its caption, any images sent with it, the text, and a proposed edit's diff.</summary>
 internal sealed partial class TranscriptEntryView : UserControl
 {
     /// <summary>Initialises a new instance of the <see cref="TranscriptEntryView"/> class.</summary>
