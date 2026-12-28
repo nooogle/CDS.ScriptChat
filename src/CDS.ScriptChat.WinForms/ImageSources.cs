@@ -56,11 +56,20 @@ internal static class ImageSources
     {
         // Copied, and the original not disposed, because it is the host's own object when this app
         // is the one that put it on the clipboard. On this thread, because both belong to it.
-        var original = data.GetData(DataFormats.Bitmap) as Image ?? throw new IOException("It is no longer there.");
+        var original = ReadBitmap(data) ?? throw new IOException("It is no longer there.");
         using var bitmap = new Bitmap(original);
         var png = new MemoryStream();
         await Task.Run(() => bitmap.Save(png, ImageFormat.Png)).ConfigureAwait(false);
         png.Position = 0;
         return png;
     }
+
+    /// <summary>
+    /// Asks for the bitmap by type, because for one from another app the untyped method gives
+    /// nothing, even though it says that there is one.
+    /// </summary>
+    private static Image? ReadBitmap(IDataObject data) =>
+        data is ITypedDataObject typed && typed.TryGetData(DataFormats.Bitmap, out Bitmap? bitmap)
+            ? bitmap
+            : data.GetData(DataFormats.Bitmap) as Image;
 }

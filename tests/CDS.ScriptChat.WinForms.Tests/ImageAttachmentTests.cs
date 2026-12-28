@@ -178,6 +178,18 @@ public sealed class ImageAttachmentTests
     }
 
     [TestMethod]
+    public void Paste_BitmapFromAnotherApp_IsAttached()
+    {
+        using var bitmap = Pictures.Bitmap(30, 20);
+        var data = new OtherAppsBitmap();
+        data.SetImage(bitmap);
+        _panel.ClipboardReader = () => data;
+
+        Paste().Should().BeTrue();
+        WaitUntil(() => _panel.Controller.Attachments.Count == 1);
+    }
+
+    [TestMethod]
     public void Paste_BitmapTheHostIsStillShowing_LeavesItUsable()
     {
         // A data object from this same app gives back the very bitmap that was put into it.
@@ -492,6 +504,17 @@ public sealed class ImageAttachmentTests
         var e = new CancelEventArgs();
         _panel.OnInputPasting(_panel, e);
         return e.Cancel;
+    }
+
+    /// <summary>
+    /// Behaves as the real clipboard does with a bitmap from another app: it says that there is one,
+    /// but only the typed methods give it.
+    /// </summary>
+    private sealed class OtherAppsBitmap : DataObject
+    {
+        [Obsolete("Matches the method it overrides.")]
+        public override object? GetData(string format, bool autoConvert) =>
+            format == DataFormats.Bitmap ? null : base.GetData(format, autoConvert);
     }
 
     private static void WaitUntil(Func<bool> condition)
