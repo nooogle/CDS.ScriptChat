@@ -66,6 +66,7 @@ public partial class ScriptChatPanel : UserControl, IDisposable
         Controller.PropertyChanged += OnControllerPropertyChanged;
         Controller.EditAccepted += OnControllerEditAccepted;
         ((INotifyCollectionChanged)Controller.Transcript).CollectionChanged += OnTranscriptChanged;
+        ((INotifyCollectionChanged)Controller.Attachments).CollectionChanged += OnAttachmentsChanged;
 
         InitializeComponent();
 
@@ -270,6 +271,7 @@ public partial class ScriptChatPanel : UserControl, IDisposable
         Controller.PropertyChanged -= OnControllerPropertyChanged;
         Controller.EditAccepted -= OnControllerEditAccepted;
         ((INotifyCollectionChanged)Controller.Transcript).CollectionChanged -= OnTranscriptChanged;
+        ((INotifyCollectionChanged)Controller.Attachments).CollectionChanged -= OnAttachmentsChanged;
         _root.DataContext = null;
         _root.IsEnabled = false;
         Controller.Dispose();
@@ -549,6 +551,9 @@ public partial class ScriptChatPanel : UserControl, IDisposable
             _isFollowing = true;
         }
     }
+
+    /// <summary>An image's description is content, and is about to be shown.</summary>
+    private void OnAttachmentsChanged(object? sender, NotifyCollectionChangedEventArgs e) => AvaloniaLogFilter.EnsureInstalled();
 
     private void OnTranscriptScrollChanged(object? sender, ScrollChangedEventArgs e)
     {

@@ -11,6 +11,7 @@ using Avalonia.Platform.Storage;
 
 using AwesomeAssertions;
 
+using CDS.ScriptChat.Core;
 using CDS.ScriptChat.Core.Tests;
 
 namespace CDS.ScriptChat.Avalonia.Tests;
@@ -187,6 +188,7 @@ public sealed class AvaloniaLogFilterTests
     [DataRow("reply")]
     [DataRow("recall")]
     [DataRow("reattach")]
+    [DataRow("attach")]
     public Task SinkReplacedLater_BeforeTheNextUse_IsFilteredInTime(string use) => Ui.RunAsync(async () =>
     {
         var held = new HeldChatClient();
@@ -226,6 +228,10 @@ public sealed class AvaloniaLogFilterTests
             case "reattach":
                 harness.Window.Content = null;
                 harness.Window.Content = harness.Panel;
+                break;
+            case "attach":
+                harness.Panel.Controller.AttachImage(
+                    new ScriptChatImage(Pictures.Png(30, 20), "image/png") { Description = Marker });
                 break;
         }
 
