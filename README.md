@@ -67,7 +67,8 @@ does this symbol look like" against its own API surface.
 - **Recall earlier prompts** with Up and Down in the input box. History is the
   current conversation only, and is never written to disk.
 - **Onboard a user's own API key** (BYOK) — provider/model choice, key entry,
-  a "test connection" button, and per-user storage via Windows DPAPI.
+  a "test connection" button, and per-user storage via Windows DPAPI or the
+  macOS Keychain.
 - **Drive more than one script from one panel**, via `ScriptChatHostPanel` —
   a target selector plus a shared conversation surface, for a host with
   several scripts open at once.
@@ -251,7 +252,7 @@ but would rather not write the adapter.
 ┌──▼─────────────────────────┐
 │  CDS.ScriptChat.Core       │  ScriptChatController and friends (panel behaviour)
 │                            │  ScriptChatSession (conversation, tool calls)
-│                            │  DpapiApiKeyStore
+│                            │  DpapiApiKeyStore, KeychainApiKeyStore
 │                            │  ScriptChatClientFactory (Claude / OpenAI)
 │                            │  HostApiIndex + RoslynSymbolResolver
 │                            │  MetadataCompilation (lookup_symbol)
@@ -313,7 +314,8 @@ last round of API fixes.
 | Streaming responses | A turn arrives complete, not token by token. |
 | Per-hunk accept/reject | A patch is accepted or rejected whole. |
 | Image/multi-modal input | Text only. |
-| Avalonia UI | Built, and coming in 2.0. On macOS, saving the key between sessions is still to come. |
+| Avalonia UI | Built, and coming in 2.0. |
+| Saving the key on Linux | It is kept in memory, unless the host supplies its own store. |
 
 The scope is deliberately **C# script chat and nothing else**. General in-app
 assistants, settings mutation, and MCP transports were each considered and
@@ -337,6 +339,8 @@ An app that only uses the panels normally needs no code changes beyond adding
   Update any filter that names a category.
 - **Failed provider calls and key store failures** are logged by error type and
   code, without the exception, because its message can quote the API key.
+- **`ScriptChatSettingsController`** is `IDisposable`. If you use it directly,
+  dispose it when the settings close, which clears the key from it.
 
 ## Building from source
 

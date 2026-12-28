@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 
 using AwesomeAssertions;
 
@@ -98,7 +99,7 @@ public sealed class ScriptChatSettingsControllerTests
         controller.Apply();
 
         raised.Should().BeFalse();
-        controller.StatusText.Should().Be("Could not store the key (IOException).");
+        controller.StatusText.Should().Be("Could not store the key, so it was not applied. The key store failed. A key stored earlier may have been removed.");
     }
 
     [TestMethod]
@@ -356,9 +357,9 @@ public sealed class ScriptChatSettingsControllerTests
         controller.ApiKey = QuotingKeyStore.Key;
 
         controller.Apply();
-        controller.StatusText.Should().Be("Could not store the key (IOException).");
+        controller.StatusText.Should().Be("Could not store the key, so it was not applied. The key store failed. A key stored earlier may have been removed.");
         controller.ForgetKey();
-        controller.StatusText.Should().Be("Could not remove the stored key (IOException).");
+        controller.StatusText.Should().Be("Could not remove the stored key. The key store failed.");
 
         logs.Entries.Where(e => e.EventId.Name == "ApiKeyStoreFailed").Should().HaveCount(3);
         logs.Entries.Should().NotContain(e => e.ToString().Contains(QuotingKeyStore.Key));
@@ -410,6 +411,52 @@ public sealed class ScriptChatSettingsControllerTests
         controller.ModelIds.Should().Equal(ScriptChatModels.ForProvider(ScriptChatProvider.OpenAI));
         controller.SelectedProvider = ScriptChatProvider.Claude;
         controller.ModelIds.Should().Equal("claude-newest");
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task Dispose_ClearsTheKeyForGoodAndAbandonsWhatIsRunning(bool withStore)
+    {
+        var store = new FakeApiKeyStore();
+        var asked = new List<CancellationToken>();
+        var client = new HeldChatClient();
+        var controller = new ScriptChatSettingsController
+        {
+            ModelListSource = (_, _, cancellation) =>
+            {
+                asked.Add(cancellation);
+                return new TaskCompletionSource<IReadOnlyList<ScriptChatModelInfo>>().Task;
+            },
+            ClientFactory = (_, _) => client,
+            KeyStore = withStore ? store : null,
+        };
+        controller.ApiKey = "a-key";
+        controller.Apply();
+        var test = controller.TestConnectionAsync();
+        store.Loaded.Clear();
+
+        controller.Dispose();
+        controller.Dispose();
+
+        controller.HasApiKey.Should().BeFalse();
+        typeof(ScriptChatSettingsController)
+            .GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+            .Select(field => field.GetValue(controller))
+            .Should().NotContain("a-key", "a key applied with no store is held separately");
+        asked.Should().ContainSingle().Which.IsCancellationRequested.Should().BeTrue();
+        client.Release(new ChatResponse(new ChatMessage(ChatRole.Assistant, "ok")));
+        await test;
+        controller.StatusText.Should().BeEmpty();
+
+        controller.ApiKey = "a-key";
+        controller.HasApiKey.Should().BeFalse("a view still connected must not put the key back");
+        controller.DiscardChanges();
+        controller.HasApiKey.Should().BeFalse();
+        controller.KeyStore = store;
+        controller.HasApiKey.Should().BeFalse();
+        store.Loaded.Should().BeEmpty();
+        store.Load(ScriptChatProvider.Claude).Should().Be(withStore ? "a-key" : null, "disposing is not forgetting");
     }
 
     [TestMethod]

@@ -39,10 +39,19 @@ ChatPanel.UseStoredKey("MyApp");    // settings window, and the key where it can
 | | `UseStoredKey("MyApp")` |
 |---|---|
 | Windows | Encrypted for the current user (DPAPI), in the same place as the WinForms package |
-| macOS, Linux | In memory, by that panel alone, until it is disposed or the app closes. The settings window tells the user it is not saved |
+| macOS | In the user's login keychain, on that Mac only |
+| Linux | In memory, by that panel alone, until it is disposed or the app closes. The settings window tells the user it is not saved |
+
+**On macOS, sign your app with a stable identity before you ship it.** macOS
+trusts a saved key to the app that saved it, going by its code signature. Without
+a stable one, an updated app can be asked for permission to use the key, and
+`UseStoredKey` blocks until the user answers. If they refuse, the chat stays off
+until they enter the key again in the settings. Opening the settings can ask once
+more, but the prompts stop once the new key is applied. An app started as `dotnet MyApp.dll` shares its signature, and so its keys, with
+everything else started that way.
 
 The provider and model are remembered on every platform. To keep the key for
-longer on macOS or Linux, supply your own store:
+longer on Linux, or somewhere else on any platform, supply your own store:
 
 ```csharp
 ChatPanel.UseStoredKey(new MyKeyStore(), "MyApp");    // your IApiKeyStore

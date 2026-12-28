@@ -100,10 +100,15 @@ public partial class ScriptChatHostPanel : UserControl, IDisposable
     /// </param>
     /// <remarks>
     /// <para>
-    /// On Windows the key is encrypted for the current user by <see cref="DpapiApiKeyStore"/>. On
-    /// other platforms there is no built-in store yet, so it is kept in memory by this panel and
-    /// lost with it, and the settings say so. To keep it for longer, use the overload that takes an
+    /// On Windows the key is encrypted for the current user by <see cref="DpapiApiKeyStore"/>, and
+    /// on macOS it is in the user's keychain, through <see cref="KeychainApiKeyStore"/>. On other
+    /// platforms there is no built-in store, so it is kept in memory by this panel and lost with it,
+    /// and the settings say so. To keep it for longer, use the overload that takes an
     /// <see cref="IApiKeyStore"/>.
+    /// </para>
+    /// <para>
+    /// On macOS this call can block while the user is asked to let the app read its key, which
+    /// mostly happens after an app without a stable code signature has changed.
     /// </para>
     /// <para>
     /// It can be called before or after the scripts are added. Bring your own key: nothing ships
@@ -360,9 +365,17 @@ public partial class ScriptChatHostPanel : UserControl, IDisposable
         base.OnAttachedToVisualTree(e);
     }
 
-    private IApiKeyStore CreateDefaultKeyStore(string applicationName) => OperatingSystem.IsWindows()
-        ? DpapiApiKeyStore.ForApplication(applicationName, LoggerFactory?.CreateLogger(typeof(DpapiApiKeyStore)))
-        : SessionKeyStore;
+    private IApiKeyStore CreateDefaultKeyStore(string applicationName)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return DpapiApiKeyStore.ForApplication(applicationName, LoggerFactory?.CreateLogger(typeof(DpapiApiKeyStore)));
+        }
+
+        return OperatingSystem.IsMacOS()
+            ? KeychainApiKeyStore.ForApplication(applicationName, LoggerFactory?.CreateLogger(typeof(KeychainApiKeyStore)))
+            : SessionKeyStore;
+    }
 
     private void ShowOwnSettingsWhenRequested()
     {

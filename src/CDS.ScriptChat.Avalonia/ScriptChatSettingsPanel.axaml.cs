@@ -155,13 +155,7 @@ public partial class ScriptChatSettingsPanel : UserControl, IDisposable
         Controller.PropertyChanged -= OnControllerPropertyChanged;
         Controller.ConfigurationApplied -= OnControllerConfigurationApplied;
 
-        // The store goes first, so that nothing below reads a key from it or removes one. A key
-        // applied with no store is held for its provider: forgetting drops it if that provider is
-        // showing, and moving to the one that is showing drops it if not. Only then is anything
-        // still running abandoned, or the key would be put back and used to ask for models.
-        Controller.KeyStore = null;
-        Controller.ForgetKey();
-        Controller.ShowApplied(new ScriptChatProviderPreference(Controller.SelectedProvider, null));
+        Controller.Dispose();
 
         _root.DataContext = null;
         _root.IsEnabled = false;

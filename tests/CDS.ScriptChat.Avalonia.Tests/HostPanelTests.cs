@@ -239,31 +239,67 @@ public sealed class HostPanelTests
     });
 
     /// <summary>
-    /// Only reads, and under a name nothing else has, so the user's own keys and settings are never
-    /// touched.
+    /// Under a name nothing else has, so the user's own keys and settings are never touched.
     /// </summary>
     [TestMethod]
-    public Task UseStoredKey_ByApplicationName_WorksOnEveryPlatform() => Ui.RunAsync(() =>
+    public Task UseStoredKey_ByApplicationName_UsesThePlatformsOwnStore() => Ui.RunAsync(() =>
     {
+        using var app = new KeychainTestApp();
         using var panel = new ScriptChatHostPanel();
-        Ui.Show(panel);
+        var window = Ui.Show(panel);
         panel.SetTargets(MakeTarget("A"));
-        var name = $"CDS.ScriptChat.Tests.{Guid.NewGuid():N}";
 
-        panel.UseStoredKey(name);
+        panel.UseStoredKey(app.Name);
         Ui.Settle();
 
         Status(panel).Should().Be("No API key yet. Choose Settings… to enter your own.");
         var store = panel.ApiKeyStore;
-        store!.GetType().Name.Should().Be(OperatingSystem.IsWindows() ? "DpapiApiKeyStore" : nameof(SessionApiKeyStore));
+        store!.GetType().Name.Should().Be(
+            OperatingSystem.IsWindows() ? "DpapiApiKeyStore"
+            : OperatingSystem.IsMacOS() ? nameof(KeychainApiKeyStore)
+            : nameof(SessionApiKeyStore));
+
+        var settings = OpenSettings(window, panel);
+        settings.Settings.Find<Control>("_temporaryKeyNote").IsVisible.Should().Be(store is SessionApiKeyStore);
+        settings.Close();
 
         if (!OperatingSystem.IsWindows())
         {
             store.Save(ScriptChatProvider.Claude, "a-key");
-            panel.UseStoredKey(name, () => null, _ => { });
+            panel.UseStoredKey(app.Name, () => null, _ => { });
             Status(panel).Should().StartWith("Ready", "asking again must not lose the key");
         }
 
+        return Task.CompletedTask;
+    });
+
+    /// <summary>A key saved in the settings is there for the next panel, as after a restart.</summary>
+    [TestMethod]
+    [OSCondition(OperatingSystems.OSX)]
+    public Task KeySavedOnMacOS_OutlivesThePanelUntilForgotten() => Ui.RunAsync(() =>
+    {
+        using var app = new KeychainTestApp();
+        using (var first = new ScriptChatHostPanel())
+        {
+            var window = Ui.Show(first);
+            first.SetTargets(MakeTarget("A"));
+            first.UseStoredKey(app.Name, () => null, _ => { });
+            var settings = OpenSettings(window, first);
+            TypeKey(settings, settings.Settings, "a-key");
+            settings.Click(settings.Settings.Find<Button>("_applyButton"));
+            settings.Close();
+        }
+
+        using var second = new ScriptChatHostPanel();
+        var secondWindow = Ui.Show(second);
+        second.SetTargets(MakeTarget("A"));
+        second.UseStoredKey(app.Name, () => null, _ => { });
+        Status(second).Should().StartWith("Ready");
+
+        var secondSettings = OpenSettings(secondWindow, second);
+        secondSettings.Click(secondSettings.Settings.Find<Button>("_forgetKeyButton"));
+        secondSettings.Close();
+        second.ApiKeyStore!.Load(ScriptChatProvider.Claude).Should().BeNull();
         return Task.CompletedTask;
     });
 
@@ -348,6 +384,40 @@ public sealed class HostPanelTests
         var reopened = OpenSettings(window, panel);
         Shown(reopened).Should().Be((ScriptChatProvider.OpenAI, "remembered-model", "stored-key"));
         reopened.Close();
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    [DynamicData(nameof(Ui.Themes), typeof(Ui))]
+    public Task Settings_AreModalAndWorkFromTheKeyboard(bool fluent2, bool dark) => Ui.RunAsync(fluent2, dark, () =>
+    {
+        using var panel = new ScriptChatHostPanel();
+        var window = Ui.Show(panel);
+        panel.UseStoredKey(new FakeApiKeyStore(), () => null, _ => { });
+
+        var settings = OpenSettings(window, panel);
+
+        settings.IsDialog.Should().BeTrue();
+        settings.Owner.Should().BeSameAs(window);
+        settings.WindowStartupLocation.Should().Be(WindowStartupLocation.CenterOwner);
+
+        var visited = new List<string?>();
+        for (var i = 0; i < 7; i++)
+        {
+            settings.Press(PhysicalKey.Tab);
+            var focused = (Control?)settings.FocusManager!.GetFocusedElement();
+            visited.Add(focused?.Name + (focused?.TemplatedParent is Control parent ? "<" + parent.Name : null));
+        }
+
+        visited.Should().Equal(
+            "_providerComboBox",
+            "PART_EditableTextBox<_modelComboBox",
+            "_apiKeyTextBox",
+            "_applyButton",
+            "_testButton",
+            "_forgetKeyButton",
+            "_closeButton");
+        settings.Close();
         return Task.CompletedTask;
     });
 

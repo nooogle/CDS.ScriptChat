@@ -3,6 +3,8 @@
 	<PropertyGroup>
 		<TargetFramework>net10.0</TargetFramework>
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<!-- For the generated P/Invoke code in NativeKeychain. -->
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
 		<!-- Package -->
 		<IsPackable>true</IsPackable>

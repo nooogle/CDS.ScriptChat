@@ -24,8 +24,11 @@ namespace CDS.ScriptChat.Core;
 /// Call it from the UI thread only; its awaits deliberately resume on the caller's
 /// <see cref="SynchronizationContext"/>.
 /// </para>
+/// <para>
+/// Call <see cref="Dispose"/> when the settings are finished with, so that the key is not kept.
+/// </para>
 /// </remarks>
-public sealed class ScriptChatSettingsController : INotifyPropertyChanged
+public sealed class ScriptChatSettingsController : INotifyPropertyChanged, IDisposable
 {
     /// <summary>A client already built keeps its own copy, which forgetting cannot reach.</summary>
     private const string KeyStillInUse = " A chat already using it keeps it until you apply another key or close the app.";
@@ -42,6 +45,7 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged
     private string _apiKey = string.Empty;
     private string _statusText = string.Empty;
     private bool _isBusy;
+    private bool _isDisposed;
     private ScriptChatProvider _appliedProvider;
     private string _appliedModelId;
     private string _appliedApiKey = string.Empty;
@@ -75,7 +79,7 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged
         get => _keyStore;
         set
         {
-            _keyStore = value;
+            _keyStore = _isDisposed ? null : value;
             LoadStoredKey();
             _ = RefreshModelsAsync();
         }
@@ -114,8 +118,10 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged
             }
 
             ShowProvider(value, ScriptChatModels.DefaultForProvider(value));
-            LoadStoredKey();
+
+            // Cleared first, so that a failure to read the key is still showing afterwards.
             StatusText = string.Empty;
+            LoadStoredKey();
 
             _logger.ProviderSelectionChanged(value, ModelId.Trim(), HasApiKey);
 
@@ -154,7 +160,8 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged
         get => _apiKey;
         set
         {
-            if (SetField(ref _apiKey, value ?? string.Empty))
+            // A view that has not been disconnected yet must not put the key back.
+            if (SetField(ref _apiKey, _isDisposed ? string.Empty : value ?? string.Empty))
             {
                 OnPropertyChanged(nameof(HasApiKey));
             }
@@ -397,8 +404,23 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged
         catch (Exception ex)
         {
             _logger.ApiKeyStoreFailed("remove", SelectedProvider, ex.GetType().Name, ex.HResult);
-            StatusText = $"Could not remove the stored key ({ex.GetType().Name}).";
+            StatusText = $"Could not remove the stored key. {DescribeStoreFailure(ex)}";
         }
+    }
+
+    /// <summary>
+    /// Clears the key and abandons anything still running. The key stays in <see cref="KeyStore"/>,
+    /// and any chat already using it keeps it. No key can be entered or loaded afterwards.
+    /// </summary>
+    public void Dispose()
+    {
+        _isDisposed = true;
+        _connectionTestCancellation?.Cancel();
+        _modelFetchCancellation?.Cancel();
+        _keyStore = null;
+        _appliedApiKey = string.Empty;
+        ApiKey = string.Empty;
+        StatusText = string.Empty;
     }
 
     /// <summary>
@@ -504,6 +526,13 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Says why a key store failed. Never its message, which a host's store could have put the key
+    /// in (D34).
+    /// </summary>
+    private static string DescribeStoreFailure(Exception exception) =>
+        exception is UnauthorizedAccessException ? "Access was refused." : "The key store failed.";
+
     private bool TryStoreKey(ScriptChatClientOptions options)
     {
         if (_keyStore is null)
@@ -521,7 +550,8 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged
             // By type alone, here and wherever the store is used: a host's store was handed the
             // key, and could put it in its message (D34).
             _logger.ApiKeyStoreFailed("store", options.Provider, ex.GetType().Name, ex.HResult);
-            StatusText = $"Could not store the key ({ex.GetType().Name}).";
+            // A store may have to remove the previous key first, as Keychain does (D35).
+            StatusText = $"Could not store the key, so it was not applied. {DescribeStoreFailure(ex)} A key stored earlier may have been removed.";
             return false;
         }
     }

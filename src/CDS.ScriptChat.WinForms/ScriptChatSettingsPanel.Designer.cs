@@ -21,6 +21,8 @@ partial class ScriptChatSettingsPanel
             // controls that are gone.
             Controller.PropertyChanged -= OnControllerPropertyChanged;
             Controller.ConfigurationApplied -= OnControllerConfigurationApplied;
+            Controller.Dispose();
+            _apiKeyTextBox?.Clear();
         }
 
         base.Dispose(disposing);
