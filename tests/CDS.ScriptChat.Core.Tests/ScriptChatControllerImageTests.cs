@@ -178,6 +178,90 @@ public sealed class ScriptChatControllerImageTests
     }
 
     [TestMethod]
+    public async Task AttachImagesAsync_OneNeverFinishes_GivesUpOnItAndTheRestSoThatTheUserCanSend()
+    {
+        using var controller = CreateController(new FakeChatClient(FakeChatClient.Text("ok")));
+        controller.ImageReadTimeout = TimeSpan.FromMilliseconds(50);
+        var stalled = new TaskCompletionSource<Stream>();
+        var triedTheNext = false;
+
+        var added = await controller.AttachImagesAsync(
+        [
+            () => Open(TestImages.Png()),
+            () => stalled.Task,
+            () => { triedTheNext = true; return Open(TestImages.Png()); },
+        ]);
+
+        added.Should().Be(1);
+        triedTheNext.Should().BeFalse("it is probably in the same place, and would hold the user up again");
+        controller.StatusText.Should().StartWith("Not attached: 2 of 3.").And.Contain("took too long");
+
+        var late = new MemoryStream(TestImages.Png());
+        stalled.SetResult(late);
+        controller.InputText = "Never mind";
+        (await controller.SendAsync()).Should().BeTrue();
+        controller.Attachments.Should().BeEmpty();
+        late.CanRead.Should().BeFalse("it is still closed when it turns up late");
+    }
+
+    [TestMethod]
+    public async Task Send_FailsWhileAnImageIsBeingRead_DoesNotPutThePromptBackBesideIt()
+    {
+        using var controller = CreateController(new ThrowingChatClient(HttpStatusCode.BadRequest));
+        var slow = new TaskCompletionSource<Stream>();
+        Task attaching = Task.CompletedTask;
+        controller.ScriptTextProvider = () =>
+        {
+            attaching = controller.AttachImageAsync(() => slow.Task);
+            return string.Empty;
+        };
+        controller.InputText = "What is this?";
+
+        await controller.SendAsync();
+        slow.SetResult(new MemoryStream(TestImages.Png()));
+        await attaching;
+
+        controller.InputText.Should().BeEmpty();
+        controller.Attachments.Should().ContainSingle();
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task Send_WhileImagesAreBeingLookedFor_WaitsToSeeIfThereAreAny(bool found)
+    {
+        var client = new FakeChatClient(FakeChatClient.Text("ok"));
+        using var controller = CreateController(client);
+        var search = new TaskCompletionSource<IEnumerable<Func<Task<Stream>>>>();
+        var attaching = controller.FindAndAttachImagesAsync(() => search.Task);
+        controller.InputText = "What is this?";
+
+        (await controller.SendAsync()).Should().BeFalse();
+        search.SetResult(found ? [() => Open(TestImages.Png())] : []);
+
+        (await attaching).Should().Be(found ? 1 : 0);
+        controller.StatusText.Should().Be("Ready.");
+        (await controller.SendAsync()).Should().BeTrue();
+        client.ReceivedRequests.Single()[^1].Contents.OfType<DataContent>().Should().HaveCount(found ? 1 : 0);
+    }
+
+    [TestMethod]
+    public async Task FindAndAttachImagesAsync_SearchFailsOrNeverFinishes_SaysSoAndLetsTheUserSend()
+    {
+        using var controller = CreateController(new FakeChatClient(FakeChatClient.Text("ok")));
+        controller.ImageReadTimeout = TimeSpan.FromMilliseconds(50);
+
+        (await controller.FindAndAttachImagesAsync(() => throw new IOException("locked"))).Should().Be(0);
+        controller.StatusText.Should().Contain("locked");
+        (await controller.FindAndAttachImagesAsync(
+            () => new TaskCompletionSource<IEnumerable<Func<Task<Stream>>>>().Task)).Should().Be(0);
+        controller.StatusText.Should().Contain("took too long");
+
+        controller.InputText = "Never mind";
+        (await controller.SendAsync()).Should().BeTrue();
+    }
+
+    [TestMethod]
     public async Task Send_AfterAnImageCouldNotBeRead_IsNotHeldUp()
     {
         using var controller = CreateController(new FakeChatClient(FakeChatClient.Text("ok")));

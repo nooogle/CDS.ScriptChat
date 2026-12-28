@@ -30,6 +30,8 @@ namespace CDS.ScriptChat.Core;
 public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
 {
     private const string NoScriptSourceStatus = "No script source configured.";
+
+    private const string WaitingForImageStatus = "An image is still being read. Send again in a moment.";
     private const string AwaitingDecisionStatus = "Accept or reject the edit to continue.";
 
     private readonly ObservableCollection<ChatTranscriptEntry> _transcript = [];
@@ -61,7 +63,10 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     /// </summary>
     private IChatClient? _ownedChatClient;
 
-    /// <summary>How many calls are reading images that are to go with the next message.</summary>
+    /// <summary>
+    /// How many calls are looking for or reading images that are to go with the next message. No
+    /// message is sent until there are none.
+    /// </summary>
     private int _imageReads;
 
     /// <summary>Initialises a new instance of the <see cref="ScriptChatController"/> class.</summary>
@@ -129,6 +134,12 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
             OnPropertyChanged(nameof(CanAttachHostImage));
         }
     }
+
+    /// <summary>
+    /// Gets or sets how long to wait for an image, because no message can be sent meanwhile. A
+    /// file on a network share that has gone away may never answer.
+    /// </summary>
+    internal TimeSpan ImageReadTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>Gets a value indicating whether the host can offer an image.</summary>
     public bool CanAttachHostImage => HostImageProvider is not null;
@@ -410,46 +421,120 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
 
     /// <summary>
     /// Reads an image, such as a file the user chose, and adds it to go with the next message. Its
-    /// type is worked out from its bytes. If it cannot be read or sent, says why on the status line.
+    /// type is worked out from its bytes. If it cannot be read or sent, or takes more than 30
+    /// seconds, says why on the status line.
     /// </summary>
     /// <param name="open">Opens the image. The stream is disposed once it has been read.</param>
     /// <returns><see langword="true"/> if it was added.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="open"/> is <see langword="null"/>.</exception>
-    public async Task<bool> AttachImageAsync(Func<Task<Stream>> open)
-    {
-        ArgumentNullException.ThrowIfNull(open);
+    public async Task<bool> AttachImageAsync(Func<Task<Stream>> open) =>
+        await AttachImagesAsync([open ?? throw new ArgumentNullException(nameof(open))]).ConfigureAwait(true) == 1;
 
+    /// <summary>Reads one image and adds it.</summary>
+    /// <returns>Whether it was added, and whether it was given up on because it took too long.</returns>
+    private async Task<(bool Added, bool TimedOut)> ReadAndAttachAsync(Func<Task<Stream>> open)
+    {
         ReadOnlyMemory<byte> data;
-        _imageReads++;
         try
         {
-            using var stream = await open().ConfigureAwait(true);
-            data = await ReadUpToLimitAsync(stream).ConfigureAwait(true);
+            data = await WithinTimeoutAsync(async () =>
+            {
+                using var stream = await open().ConfigureAwait(true);
+                return await ReadUpToLimitAsync(stream).ConfigureAwait(true);
+            }).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
-            // Not logged itself, because its message can hold a file's name.
-            _logger.ImageReadFailed(ex.GetType().Name, ex.HResult);
-            StatusText = $"The image could not be read: {ex.Message}";
-            return false;
-        }
-        finally
-        {
-            _imageReads--;
+            ReportUnreadableImage(ex);
+            return (false, ex is TimeoutException);
         }
 
         if (!ScriptChatImage.TryCreate(data, out var image, out var problem))
         {
             RefuseImage(problem, data.Length);
-            return false;
+            return (false, false);
         }
 
-        return AttachImage(image);
+        return (AttachImage(image), false);
+    }
+
+    /// <summary>Waits for something, but not for ever. If it finishes later, that is ignored.</summary>
+    private async Task<T> WithinTimeoutAsync<T>(Func<Task<T>> start)
+    {
+        var work = start();
+        try
+        {
+            return await work.WaitAsync(ImageReadTimeout).ConfigureAwait(true);
+        }
+        catch (TimeoutException) when (!work.IsCompleted)
+        {
+            // Looked at if it fails later, so that the host is not told of an unobserved exception
+            // whose message can hold a file's name.
+            _ = work.ContinueWith(
+                late => _ = late.Exception,
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            throw new TimeoutException("It took too long.");
+        }
+    }
+
+    private void ReportUnreadableImage(Exception exception)
+    {
+        // Not logged itself, because its message can hold a file's name.
+        _logger.ImageReadFailed(exception.GetType().Name, exception.HResult);
+        StatusText = $"The image could not be read: {exception.Message}";
+    }
+
+    /// <summary>Notes that an image read has ended, and stops asking the user to wait for it.</summary>
+    private void EndImageRead()
+    {
+        _imageReads--;
+        if (_imageReads == 0 && StatusText == WaitingForImageStatus)
+        {
+            StatusText = IdleStatusText;
+        }
+    }
+
+    /// <summary>
+    /// Looks for images, such as on the clipboard, and adds those it finds, as
+    /// <see cref="AttachImagesAsync"/> does. No message can be sent while it is looking, so one
+    /// cannot go without an image the user has just pasted.
+    /// </summary>
+    /// <param name="find">
+    /// Gives what opens each image, or nothing when there are none. Given up on after 30 seconds.
+    /// </param>
+    /// <returns>How many were added.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="find"/> is <see langword="null"/>.</exception>
+    public async Task<int> FindAndAttachImagesAsync(Func<Task<IEnumerable<Func<Task<Stream>>>>> find)
+    {
+        ArgumentNullException.ThrowIfNull(find);
+
+        _imageReads++;
+        try
+        {
+            IEnumerable<Func<Task<Stream>>> sources;
+            try
+            {
+                sources = await WithinTimeoutAsync(find).ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                ReportUnreadableImage(ex);
+                return 0;
+            }
+
+            return await AttachImagesAsync(sources).ConfigureAwait(true);
+        }
+        finally
+        {
+            EndImageRead();
+        }
     }
 
     /// <summary>
     /// Reads several images and adds those it can. If any cannot be added, the status line still
-    /// says so and why when the others have been.
+    /// says so and why when the others have been. After one that takes too long, the rest are not tried.
     /// </summary>
     /// <param name="sources">What opens each image, as for <see cref="AttachImageAsync"/>.</param>
     /// <returns>How many were added.</returns>
@@ -461,6 +546,7 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
         var added = 0;
         var refused = 0;
         var firstReason = string.Empty;
+        var timedOut = false;
 
         // Held across all of them, so that a message cannot go with only the first few.
         _imageReads++;
@@ -468,7 +554,13 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
         {
             foreach (var open in sources)
             {
-                if (await AttachImageAsync(open).ConfigureAwait(true))
+                var wasAdded = false;
+                if (!timedOut)
+                {
+                    (wasAdded, timedOut) = await ReadAndAttachAsync(open).ConfigureAwait(true);
+                }
+
+                if (wasAdded)
                 {
                     added++;
                 }
@@ -480,7 +572,7 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
         }
         finally
         {
-            _imageReads--;
+            EndImageRead();
         }
 
         if (refused > 0)
@@ -567,7 +659,7 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
         if (_imageReads > 0)
         {
             _logger.SendIgnored("an image is still being read");
-            StatusText = "An image is still being read. Send again in a moment.";
+            StatusText = WaitingForImageStatus;
             return false;
         }
 
@@ -637,7 +729,7 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
 
             // The input was cleared before the call; put it all back so a retry is one keypress,
             // but never mixed with anything the user has started since.
-            if (InputText.Length == 0 && _attachments.Count == 0)
+            if (InputText.Length == 0 && _attachments.Count == 0 && _imageReads == 0)
             {
                 InputText = userMessage;
 
