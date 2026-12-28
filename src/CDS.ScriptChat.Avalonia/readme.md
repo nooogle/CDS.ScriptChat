@@ -6,19 +6,22 @@ Windows and macOS, with the Fluent and Fluent2 themes, light and dark.
 
 ```xml
 <Window xmlns:chat="using:CDS.ScriptChat.Avalonia" ...>
-  <chat:ScriptChatPanel x:Name="ChatPanel" />
+  <chat:ScriptChatHostPanel x:Name="ChatPanel" />
 </Window>
 ```
 
 ```csharp
-ChatPanel.ScriptTextProvider = () => Editor.Text;
-ChatPanel.ScriptTextSetter = script => Editor.Text = script;
+ChatPanel.AddScript(
+    name: "Processing",
+    read: () => Editor.Text,
+    write: script => Editor.Text = script,
+    api: typeof(ScriptGlobals));
 
-ChatPanel.Configure(
-    new ScriptChatClientOptions { Provider = ScriptChatProvider.Claude, ApiKey = key, ModelId = model },
-    ScriptChatSessionOptions.ForHostApi(typeof(ScriptGlobals)));
+ChatPanel.UseStoredKey("MyApp");    // settings window, and the key where it can be kept
 ```
 
+- Call `AddScript` once per script. The user picks one above the chat, and each
+  has its own conversation.
 - It reaches the script through those two delegates, so it works with any editor
   control and depends on none.
 - There is nothing to add to `App.axaml`: the panel carries its own styles.
@@ -31,12 +34,34 @@ ChatPanel.Configure(
 > Set `<GenerateDocumentationFile>true</GenerateDocumentationFile>` in your app,
 > or `lookup_symbol` returns correct signatures with no documentation.
 
-This version has the chat panel only. The settings and host panels that the
-WinForms package has are still to come, so the app supplies the API key itself.
+## Where the API key is kept
+
+| | `UseStoredKey("MyApp")` |
+|---|---|
+| Windows | Encrypted for the current user (DPAPI), in the same place as the WinForms package |
+| macOS, Linux | In memory, by that panel alone, until it is disposed or the app closes. The settings window tells the user it is not saved |
+
+The provider and model are remembered on every platform. To keep the key for
+longer on macOS or Linux, supply your own store:
+
+```csharp
+ChatPanel.UseStoredKey(new MyKeyStore(), "MyApp");    // your IApiKeyStore
+```
+
+## Other ways to use it
+
+- **Your own settings window:** do not call `UseStoredKey`. Handle
+  `SettingsRequested`, put a `ScriptChatSettingsPanel` wherever you like, and pass
+  what it raises in `ConfigurationApplied` to `Configure`. Call its `Dispose` when
+  it closes, which clears the key from it.
+- **One script and no buttons:** use `ScriptChatPanel`, the chat on its own, and
+  give it the script and the key yourself.
 
 ## Privacy
 
-**Bring your own key.** The key goes nowhere except the provider SDK call.
+**Bring your own key.** The key goes nowhere except the key store and the
+provider SDK call. The key box cannot be copied from, and the settings window is
+cleared when it closes.
 Prompts, scripts and replies are never logged, cached or sent anywhere else.
 
 ### Replies cannot load anything

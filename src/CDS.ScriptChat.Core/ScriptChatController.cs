@@ -406,16 +406,15 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
         catch (Exception ex)
         {
             // The UI is the end of the line for this exception — rethrowing from an event
-            // handler would take the host app down, so it is surfaced and logged instead. The
-            // transcript only gets ex.Message; the log is where the stack trace survives.
-            _logger.SendFailed(ex, stopwatch.ElapsedMilliseconds);
+            // handler would take the host app down, so it is surfaced and logged instead.
+            _logger.SendFailed(stopwatch.ElapsedMilliseconds, ex.GetType().Name, ProviderFailure.StatusCodeOf(ex));
 
             if (!ReferenceEquals(session, _session))
             {
                 return true;
             }
 
-            _transcript.Add(ChatTranscriptEntry.ForFailure($"That turn failed: {ex.Message}"));
+            _transcript.Add(ChatTranscriptEntry.ForFailure($"That turn failed: {ProviderFailure.Describe(ex)}"));
             StatusText = "Last turn failed.";
 
             // The input was cleared before the call; put the prompt back so a retry is one

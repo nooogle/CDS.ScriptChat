@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:core="using:CDS.ScriptChat.Core"
+             xmlns:local="using:CDS.ScriptChat.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="420" d:DesignHeight="600"
+             x:Class="CDS.ScriptChat.Avalonia.ScriptChatHostPanel">
+
+  <Grid RowDefinitions="Auto,*" RowSpacing="6">
+    <!-- The controller is this grid's DataContext and not the panel's, which belongs to the host. -->
+    <Grid x:Name="_header"
+          x:DataType="core:ScriptChatHostController"
+          ColumnDefinitions="*,Auto,Auto"
+          ColumnSpacing="6">
+      <ComboBox x:Name="_targetSelector"
+                ItemsSource="{Binding Targets, Converter={x:Static local:ScriptNames.FromTargets}}"
+                SelectedIndex="{Binding SelectedTargetIndex, Mode=TwoWay}"
+                HorizontalAlignment="Stretch"
+                AutomationProperties.Name="Script">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <Button x:Name="_newConversationButton"
+              Grid.Column="1"
+              Content="New conversation"
+              IsEnabled="{Binding CanStartNewConversation}"
+              Click="OnNewConversationButtonClick" />
+      <Button x:Name="_settingsButton"
+              Grid.Column="2"
+              Content="Settings…"
+              Click="OnSettingsButtonClick" />
+    </Grid>
+
+    <local:ScriptChatPanel x:Name="_chatPanel" Grid.Row="1" />
+  </Grid>
+</UserControl>

@@ -1,0 +1,16 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:CDS.ScriptChat.Avalonia"
+        x:Class="CDS.ScriptChat.Avalonia.ScriptChatSettingsWindow"
+        x:ClassModifier="internal"
+        Title="AI Script Chat Settings"
+        Width="480" MinWidth="420"
+        SizeToContent="Height"
+        CanMinimize="False" CanMaximize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="14" Spacing="12">
+    <local:ScriptChatSettingsPanel x:Name="_settingsPanel" />
+    <Button x:Name="_closeButton" Content="Close" IsCancel="True" HorizontalAlignment="Right" Click="OnCloseButtonClick" />
+  </StackPanel>
+</Window>

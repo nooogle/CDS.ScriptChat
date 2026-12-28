@@ -304,9 +304,9 @@ public sealed class ScriptChatSession
         }
         catch (Exception ex)
         {
-            // Same reasoning, plus the provider's own exception detail — which the panel reduces
-            // to a one-line message — is only ever recorded here.
-            _logger.TurnFailed(ex, turnIndex, stopwatch.ElapsedMilliseconds);
+            // Same reasoning. The exception itself is not logged: its message is the provider's,
+            // and can quote part of the API key (D34).
+            _logger.TurnFailed(turnIndex, stopwatch.ElapsedMilliseconds, ex.GetType().Name, ProviderFailure.StatusCodeOf(ex));
             throw;
         }
         finally

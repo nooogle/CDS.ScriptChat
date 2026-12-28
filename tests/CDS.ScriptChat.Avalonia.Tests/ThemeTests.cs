@@ -6,6 +6,7 @@ using Avalonia.Media.Imaging;
 
 using AwesomeAssertions;
 
+using CDS.ScriptChat.Core;
 using CDS.ScriptChat.Core.Tests;
 
 namespace CDS.ScriptChat.Avalonia.Tests;
@@ -42,6 +43,50 @@ public sealed class ThemeTests
 
         AssertReadable(harness, dark);
     });
+
+    [TestMethod]
+    [DynamicData(nameof(Ui.Themes), typeof(Ui))]
+    public Task HostPanelAndSettings_InEveryTheme_AreReadableAndFit(bool fluent2, bool dark) => Ui.RunAsync(fluent2, dark, () =>
+    {
+        using var panel = new ScriptChatHostPanel();
+        var window = Ui.Show(panel);
+        panel.SetTargets(HostPanelTests.MakeTarget("Processing"), HostPanelTests.MakeTarget("Workspace"));
+        panel.UseStoredKey(new SessionApiKeyStore(), () => null, _ => { });
+        panel.ApiKeyStore!.Save(ScriptChatProvider.Claude, "a-key");
+        var settings = HostPanelTests.OpenSettings(window, panel);
+        settings.Click(settings.Find<Button>("_applyButton"));
+
+        AssertLegible(window, dark, panel.Find<ComboBox>("_targetSelector"), panel.Find<Button>("_newConversationButton"), panel.Find<Button>("_settingsButton"));
+        AssertLegible(
+            settings,
+            dark,
+            settings.Find<ComboBox>("_providerComboBox"),
+            settings.Find<ComboBox>("_modelComboBox"),
+            settings.Find<TextBox>("_apiKeyTextBox"),
+            settings.Find<TextBlock>("_temporaryKeyNote"),
+            settings.Find<TextBlock>("_statusText"),
+            settings.Find<Button>("_testButton"),
+            settings.Find<Button>("_forgetKeyButton"),
+            settings.Find<Button>("_closeButton"));
+        settings.Close();
+        return Task.CompletedTask;
+    });
+
+    private static void AssertLegible(Window window, bool dark, params Control[] targets)
+    {
+        using var frame = window.CaptureRenderedFrame()!;
+        foreach (var target in targets)
+        {
+            var (background, contrast) = Measure(frame, window, target);
+            contrast.Should().BeGreaterThan(MinContrast, "{0} must be readable", target.Name);
+            (Luminance(background) < 0.2).Should().Be(dark, "{0} should be on a {1} background", target.Name, dark ? "dark" : "light");
+
+            var right = window.PointIn(target, target.Bounds.Width, 0).X;
+            var bottom = window.PointIn(target, 0, target.Bounds.Height).Y;
+            right.Should().BeLessThanOrEqualTo(window.ClientSize.Width, "{0} must not be cut off", target.Name);
+            bottom.Should().BeLessThanOrEqualTo(window.ClientSize.Height, "{0} must not be cut off", target.Name);
+        }
+    }
 
     private static async Task<PanelHarness> ShowConversationAsync()
     {

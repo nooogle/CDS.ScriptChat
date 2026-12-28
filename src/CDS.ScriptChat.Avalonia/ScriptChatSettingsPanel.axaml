@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:core="using:CDS.ScriptChat.Core"
+             mc:Ignorable="d" d:DesignWidth="460" d:DesignHeight="240"
+             x:Class="CDS.ScriptChat.Avalonia.ScriptChatSettingsPanel">
+
+  <!-- The controller is the grid's DataContext and not the panel's, which belongs to the host. -->
+  <Grid x:Name="_root"
+        x:DataType="core:ScriptChatSettingsController"
+        ColumnDefinitions="Auto,*"
+        RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+        ColumnSpacing="10"
+        RowSpacing="8">
+    <TextBlock Text="Provider:" VerticalAlignment="Center" />
+    <ComboBox x:Name="_providerComboBox"
+              Grid.Column="1"
+              ItemsSource="{Binding Providers}"
+              SelectedItem="{Binding SelectedProvider, Mode=TwoWay}"
+              HorizontalAlignment="Stretch"
+              AutomationProperties.Name="Provider" />
+
+    <TextBlock Grid.Row="1" Text="Model:" VerticalAlignment="Center" />
+    <ComboBox x:Name="_modelComboBox"
+              Grid.Row="1" Grid.Column="1"
+              IsEditable="True"
+              ItemsSource="{Binding ModelIds}"
+              Text="{Binding ModelId, Mode=TwoWay}"
+              HorizontalAlignment="Stretch"
+              AutomationProperties.Name="Model" />
+
+    <TextBlock Grid.Row="2" Text="API key:" VerticalAlignment="Center" />
+    <!-- No undo, because its history would keep a key after the box is cleared. -->
+    <TextBox x:Name="_apiKeyTextBox"
+             Grid.Row="2" Grid.Column="1"
+             Text="{Binding ApiKey, Mode=TwoWay}"
+             PasswordChar="•"
+             IsUndoEnabled="False"
+             PlaceholderText="Your own provider API key"
+             AutomationProperties.Name="API key"
+             PastingFromClipboard="OnApiKeyPasting" />
+
+    <TextBlock x:Name="_temporaryKeyNote"
+               Grid.Row="3" Grid.Column="1"
+               Text="This key is only kept in memory. You will need to enter it again next time."
+               Opacity="0.75"
+               TextWrapping="Wrap" />
+
+    <WrapPanel Grid.Row="4" Grid.Column="1" ItemSpacing="6" LineSpacing="6">
+      <Button x:Name="_applyButton" Content="Apply" IsEnabled="{Binding !IsBusy}" Click="OnApplyButtonClick" />
+      <Button x:Name="_testButton" Content="Test connection" IsEnabled="{Binding !IsBusy}" Click="OnTestButtonClick" />
+      <Button x:Name="_forgetKeyButton" Content="Forget key" IsEnabled="{Binding !IsBusy}" Click="OnForgetKeyButtonClick" />
+    </WrapPanel>
+
+    <TextBlock x:Name="_statusText"
+               Grid.Row="5" Grid.Column="1"
+               Text="{Binding StatusText}"
+               Opacity="0.75"
+               TextWrapping="Wrap"
+               AutomationProperties.LiveSetting="Polite" />
+  </Grid>
+</UserControl>

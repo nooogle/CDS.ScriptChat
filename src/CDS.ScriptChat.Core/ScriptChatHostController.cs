@@ -175,7 +175,16 @@ public sealed class ScriptChatHostController : INotifyPropertyChanged, IDisposab
 
         // Provider and model only. The key stays in the store the settings wrote it to, and
         // never passes through the preference delegates (D3).
-        _savePreference?.Invoke(new ScriptChatProviderPreference(clientOptions.Provider, clientOptions.ModelId));
+        try
+        {
+            _savePreference?.Invoke(new ScriptChatProviderPreference(clientOptions.Provider, clientOptions.ModelId));
+        }
+        catch (Exception ex)
+        {
+            // The host's own code. The settings have already said the choice was applied, and not
+            // remembering it for next time is no reason not to use it now.
+            _loggerFactory?.CreateLogger(typeof(ScriptChatHostController)).PreferenceNotSaved(ex.GetType().Name, ex.HResult);
+        }
 
         Configure(clientOptions);
     }

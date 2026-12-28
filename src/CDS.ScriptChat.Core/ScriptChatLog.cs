@@ -80,8 +80,8 @@ internal static partial class ScriptChatLog
         EventId = 1014,
         EventName = "TurnFailed",
         Level = LogLevel.Error,
-        Message = "Turn {TurnIndex} failed after {ElapsedMs}ms.")]
-    public static partial void TurnFailed(this ILogger logger, Exception exception, int turnIndex, long elapsedMs);
+        Message = "Turn {TurnIndex} failed after {ElapsedMs}ms. ErrorType={ErrorType} StatusCode={StatusCode}")]
+    public static partial void TurnFailed(this ILogger logger, int turnIndex, long elapsedMs, string errorType, int statusCode);
 
     [LoggerMessage(
         EventId = 1015,
@@ -296,8 +296,8 @@ internal static partial class ScriptChatLog
         EventId = 2013,
         EventName = "SendFailed",
         Level = LogLevel.Error,
-        Message = "Send failed after {ElapsedMs}ms; the failure was shown in the transcript.")]
-    public static partial void SendFailed(this ILogger logger, Exception exception, long elapsedMs);
+        Message = "Send failed after {ElapsedMs}ms; the failure was shown in the transcript. ErrorType={ErrorType} StatusCode={StatusCode}")]
+    public static partial void SendFailed(this ILogger logger, long elapsedMs, string errorType, int statusCode);
 
     [LoggerMessage(
         EventId = 2020,
@@ -388,12 +388,13 @@ internal static partial class ScriptChatLog
         EventId = 2112,
         EventName = "ConnectionTestFailed",
         Level = LogLevel.Error,
-        Message = "Connection test failed after {ElapsedMs}ms. Provider={Provider}")]
+        Message = "Connection test failed after {ElapsedMs}ms. Provider={Provider} ErrorType={ErrorType} StatusCode={StatusCode}")]
     public static partial void ConnectionTestFailed(
         this ILogger logger,
-        Exception exception,
         long elapsedMs,
-        ScriptChatProvider provider);
+        ScriptChatProvider provider,
+        string errorType,
+        int statusCode);
 
     [LoggerMessage(
         EventId = 2120,
@@ -410,12 +411,13 @@ internal static partial class ScriptChatLog
         EventId = 2121,
         EventName = "ModelListFetchFailed",
         Level = LogLevel.Warning,
-        Message = "Could not fetch the {Provider} model list after {ElapsedMs}ms; keeping the built-in list.")]
+        Message = "Could not fetch the {Provider} model list after {ElapsedMs}ms; keeping the built-in list. ErrorType={ErrorType} StatusCode={StatusCode}")]
     public static partial void ModelListFetchFailed(
         this ILogger logger,
-        Exception exception,
         ScriptChatProvider provider,
-        long elapsedMs);
+        long elapsedMs,
+        string errorType,
+        int statusCode);
 
     [LoggerMessage(
         EventId = 2200,
@@ -460,10 +462,18 @@ internal static partial class ScriptChatLog
         EventId = 2205,
         EventName = "ApiKeyStoreFailed",
         Level = LogLevel.Error,
-        Message = "The API key store failed while trying to {Operation} the {Provider} key.")]
+        Message = "The API key store failed while trying to {Operation} the {Provider} key. ErrorType={ErrorType} ErrorCode={ErrorCode}")]
     public static partial void ApiKeyStoreFailed(
         this ILogger logger,
-        Exception exception,
         string operation,
-        ScriptChatProvider provider);
+        ScriptChatProvider provider,
+        string errorType,
+        int errorCode);
+
+    [LoggerMessage(
+        EventId = 2206,
+        EventName = "PreferenceNotSaved",
+        Level = LogLevel.Warning,
+        Message = "The chosen provider and model could not be saved; they apply to this session only. ErrorType={ErrorType} ErrorCode={ErrorCode}")]
+    public static partial void PreferenceNotSaved(this ILogger logger, string errorType, int errorCode);
 }
