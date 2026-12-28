@@ -16,12 +16,14 @@ partial class ScriptChatPanel
         if (disposing)
         {
             components?.Dispose();
+            _imageFileDialog.Dispose();
 
             // Detached first: a turn still in flight finishes against the controller, and must not
             // reach controls that are gone.
             Controller.PropertyChanged -= OnControllerPropertyChanged;
             Controller.EditAccepted -= OnControllerEditAccepted;
             ((System.Collections.Specialized.INotifyCollectionChanged)Controller.Transcript).CollectionChanged -= OnTranscriptChanged;
+            ((System.Collections.Specialized.INotifyCollectionChanged)Controller.Attachments).CollectionChanged -= OnAttachmentsChanged;
             Controller.Dispose();
         }
 
@@ -36,17 +38,25 @@ partial class ScriptChatPanel
     /// </summary>
     private void InitializeComponent()
     {
+        components = new System.ComponentModel.Container();
         _rootLayout = new System.Windows.Forms.TableLayoutPanel();
         _transcriptTextBox = new CDS.Markdown.MarkdownTextBox();
         _decisionPanel = new System.Windows.Forms.FlowLayoutPanel();
         _acceptButton = new System.Windows.Forms.Button();
         _rejectButton = new System.Windows.Forms.Button();
         _statusLabel = new System.Windows.Forms.Label();
+        _attachmentsPanel = new System.Windows.Forms.FlowLayoutPanel();
+        _attachButtonsPanel = new System.Windows.Forms.FlowLayoutPanel();
+        _attachButton = new System.Windows.Forms.Button();
+        _attachHostImageButton = new System.Windows.Forms.Button();
         _inputLayout = new System.Windows.Forms.TableLayoutPanel();
-        _inputTextBox = new System.Windows.Forms.TextBox();
+        _inputTextBox = new CDS.ScriptChat.WinForms.ChatInputTextBox();
         _sendButton = new System.Windows.Forms.Button();
+        _toolTip = new System.Windows.Forms.ToolTip(components);
+        _imageFileDialog = new System.Windows.Forms.OpenFileDialog();
         _rootLayout.SuspendLayout();
         _decisionPanel.SuspendLayout();
+        _attachButtonsPanel.SuspendLayout();
         _inputLayout.SuspendLayout();
         SuspendLayout();
         //
@@ -57,12 +67,16 @@ partial class ScriptChatPanel
         _rootLayout.Controls.Add(_transcriptTextBox, 0, 0);
         _rootLayout.Controls.Add(_decisionPanel, 0, 1);
         _rootLayout.Controls.Add(_statusLabel, 0, 2);
-        _rootLayout.Controls.Add(_inputLayout, 0, 3);
+        _rootLayout.Controls.Add(_attachmentsPanel, 0, 3);
+        _rootLayout.Controls.Add(_attachButtonsPanel, 0, 4);
+        _rootLayout.Controls.Add(_inputLayout, 0, 5);
         _rootLayout.Dock = System.Windows.Forms.DockStyle.Fill;
         _rootLayout.Location = new System.Drawing.Point(0, 0);
         _rootLayout.Name = "_rootLayout";
-        _rootLayout.RowCount = 4;
+        _rootLayout.RowCount = 6;
         _rootLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
+        _rootLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
+        _rootLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         _rootLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         _rootLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         _rootLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
@@ -76,7 +90,7 @@ partial class ScriptChatPanel
         _transcriptTextBox.Location = new System.Drawing.Point(3, 3);
         _transcriptTextBox.Name = "_transcriptTextBox";
         _transcriptTextBox.ScrollBars = System.Windows.Forms.RichTextBoxScrollBars.Vertical;
-        _transcriptTextBox.Size = new System.Drawing.Size(414, 439);
+        _transcriptTextBox.Size = new System.Drawing.Size(414, 408);
         _transcriptTextBox.TabIndex = 0;
         _transcriptTextBox.Text = "";
         //
@@ -86,7 +100,7 @@ partial class ScriptChatPanel
         _decisionPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         _decisionPanel.Controls.Add(_acceptButton);
         _decisionPanel.Controls.Add(_rejectButton);
-        _decisionPanel.Location = new System.Drawing.Point(3, 448);
+        _decisionPanel.Location = new System.Drawing.Point(3, 417);
         _decisionPanel.Margin = new System.Windows.Forms.Padding(3, 3, 3, 6);
         _decisionPanel.Name = "_decisionPanel";
         _decisionPanel.Size = new System.Drawing.Size(160, 29);
@@ -122,12 +136,67 @@ partial class ScriptChatPanel
         _statusLabel.AutoSize = true;
         _statusLabel.Dock = System.Windows.Forms.DockStyle.Fill;
         _statusLabel.ForeColor = System.Drawing.SystemColors.GrayText;
-        _statusLabel.Location = new System.Drawing.Point(3, 483);
+        _statusLabel.Location = new System.Drawing.Point(3, 452);
         _statusLabel.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
         _statusLabel.Name = "_statusLabel";
         _statusLabel.Size = new System.Drawing.Size(414, 15);
         _statusLabel.TabIndex = 2;
         _statusLabel.Text = "Not configured.";
+        //
+        // _attachmentsPanel
+        //
+        _attachmentsPanel.AccessibleName = "Images to send";
+        _attachmentsPanel.AutoScroll = true;
+        _attachmentsPanel.AutoSize = true;
+        _attachmentsPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        _attachmentsPanel.Dock = System.Windows.Forms.DockStyle.Fill;
+        _attachmentsPanel.Location = new System.Drawing.Point(0, 471);
+        _attachmentsPanel.Margin = new System.Windows.Forms.Padding(0);
+        _attachmentsPanel.MaximumSize = new System.Drawing.Size(0, 150);
+        _attachmentsPanel.Name = "_attachmentsPanel";
+        _attachmentsPanel.Size = new System.Drawing.Size(420, 0);
+        _attachmentsPanel.TabIndex = 3;
+        _attachmentsPanel.Visible = false;
+        //
+        // _attachButtonsPanel
+        //
+        _attachButtonsPanel.AutoSize = true;
+        _attachButtonsPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        _attachButtonsPanel.Controls.Add(_attachButton);
+        _attachButtonsPanel.Controls.Add(_attachHostImageButton);
+        _attachButtonsPanel.Dock = System.Windows.Forms.DockStyle.Fill;
+        _attachButtonsPanel.Location = new System.Drawing.Point(3, 471);
+        _attachButtonsPanel.Margin = new System.Windows.Forms.Padding(3, 0, 3, 0);
+        _attachButtonsPanel.Name = "_attachButtonsPanel";
+        _attachButtonsPanel.Size = new System.Drawing.Size(414, 31);
+        _attachButtonsPanel.TabIndex = 4;
+        //
+        // _attachButton
+        //
+        _attachButton.AutoSize = true;
+        _attachButton.Location = new System.Drawing.Point(0, 3);
+        _attachButton.Margin = new System.Windows.Forms.Padding(0, 3, 6, 3);
+        _attachButton.Name = "_attachButton";
+        _attachButton.Size = new System.Drawing.Size(95, 25);
+        _attachButton.TabIndex = 0;
+        _attachButton.Text = "Attach image…";
+        _toolTip.SetToolTip(_attachButton, "Sent to the AI provider with this message, and again with every later one\r\nuntil you start a new conversation. You can also paste an image.");
+        _attachButton.UseVisualStyleBackColor = true;
+        _attachButton.Click += OnAttachButtonClick;
+        //
+        // _attachHostImageButton
+        //
+        _attachHostImageButton.AutoSize = true;
+        _attachHostImageButton.Location = new System.Drawing.Point(101, 3);
+        _attachHostImageButton.Margin = new System.Windows.Forms.Padding(0, 3, 0, 3);
+        _attachHostImageButton.Name = "_attachHostImageButton";
+        _attachHostImageButton.Size = new System.Drawing.Size(130, 25);
+        _attachHostImageButton.TabIndex = 1;
+        _attachHostImageButton.Text = "Attach current image";
+        _toolTip.SetToolTip(_attachHostImageButton, "Attach the image this app is showing. Sent to the AI provider with this message,\r\nand again with every later one until you start a new conversation.");
+        _attachHostImageButton.UseVisualStyleBackColor = true;
+        _attachHostImageButton.Visible = false;
+        _attachHostImageButton.Click += OnAttachHostImageButtonClick;
         //
         // _inputLayout
         //
@@ -143,7 +212,7 @@ partial class ScriptChatPanel
         _inputLayout.RowCount = 1;
         _inputLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         _inputLayout.Size = new System.Drawing.Size(420, 58);
-        _inputLayout.TabIndex = 3;
+        _inputLayout.TabIndex = 5;
         //
         // _inputTextBox
         //
@@ -156,6 +225,7 @@ partial class ScriptChatPanel
         _inputTextBox.Size = new System.Drawing.Size(334, 52);
         _inputTextBox.TabIndex = 0;
         _inputTextBox.KeyDown += OnInputTextBoxKeyDown;
+        _inputTextBox.Pasting += OnInputPasting;
         //
         // _sendButton
         //
@@ -168,6 +238,19 @@ partial class ScriptChatPanel
         _sendButton.UseVisualStyleBackColor = true;
         _sendButton.Click += OnSendButtonClick;
         //
+        // _toolTip
+        //
+        _toolTip.AutoPopDelay = 20000;
+        _toolTip.InitialDelay = 500;
+        _toolTip.ReshowDelay = 100;
+        //
+        // _imageFileDialog
+        //
+        _imageFileDialog.Filter = "Images|*.png;*.jpg;*.jpeg;*.gif;*.webp|All files|*.*";
+        _imageFileDialog.Multiselect = true;
+        _imageFileDialog.RestoreDirectory = true;
+        _imageFileDialog.Title = "Attach images";
+        //
         // ScriptChatPanel
         //
         AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
@@ -179,6 +262,8 @@ partial class ScriptChatPanel
         _rootLayout.PerformLayout();
         _decisionPanel.ResumeLayout(false);
         _decisionPanel.PerformLayout();
+        _attachButtonsPanel.ResumeLayout(false);
+        _attachButtonsPanel.PerformLayout();
         _inputLayout.ResumeLayout(false);
         _inputLayout.PerformLayout();
         ResumeLayout(false);
@@ -192,7 +277,13 @@ partial class ScriptChatPanel
     private System.Windows.Forms.Button _acceptButton;
     private System.Windows.Forms.Button _rejectButton;
     private System.Windows.Forms.Label _statusLabel;
+    private System.Windows.Forms.FlowLayoutPanel _attachmentsPanel;
+    private System.Windows.Forms.FlowLayoutPanel _attachButtonsPanel;
+    private System.Windows.Forms.Button _attachButton;
+    private System.Windows.Forms.Button _attachHostImageButton;
     private System.Windows.Forms.TableLayoutPanel _inputLayout;
-    private System.Windows.Forms.TextBox _inputTextBox;
+    private CDS.ScriptChat.WinForms.ChatInputTextBox _inputTextBox;
     private System.Windows.Forms.Button _sendButton;
+    private System.Windows.Forms.ToolTip _toolTip;
+    private System.Windows.Forms.OpenFileDialog _imageFileDialog;
 }

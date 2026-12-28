@@ -99,6 +99,19 @@ public sealed class SampleAppTests
     }
 
     [TestMethod]
+    public void MainForm_CurrentImage_CanBeAttachedAndIsDescribed()
+    {
+        using var form = new MainForm();
+        var chat = form.Controls.Find("_chatPanel", searchAllChildren: true)
+            .OfType<CDS.ScriptChat.WinForms.ScriptChatHostPanel>().Single();
+
+        var image = chat.HostImageProvider!();
+
+        image!.MediaType.Should().Be("image/png");
+        image.Description.Should().NotBeNullOrEmpty();
+    }
+
+    [TestMethod]
     public void DefaultScript_CompilesAgainstTheDocumentedApi()
     {
         // The seed script is the first thing an adopter sees and the baseline the assistant edits

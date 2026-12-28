@@ -1,0 +1,524 @@
+using System.Buffers.Binary;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Drawing.Imaging;
+using System.Reflection;
+using System.Runtime.InteropServices;
+
+using AwesomeAssertions;
+
+using CDS.Markdown;
+using CDS.ScriptChat.Core;
+using CDS.ScriptChat.Core.Tests;
+
+using Microsoft.Extensions.AI;
+
+namespace CDS.ScriptChat.WinForms.Tests;
+
+/// <summary>
+/// Attaching images by every route, seeing and removing them, and seeing what was sent. The
+/// clipboard and the file dialogue are always replaced, so the user's own are never touched.
+/// </summary>
+[TestClass]
+[TestCategory("Images")]
+public sealed class ImageAttachmentTests
+{
+    private const int WmChar = 0x0102;
+    private const int WmPaste = 0x0302;
+    private const int CtrlV = 0x16;
+
+    private readonly FakeChatClient _client = new(FakeChatClient.Text("A part."));
+    private DirectoryInfo _folder = null!;
+    private ScriptChatPanel _panel = null!;
+    private Form _form = null!;
+    private SynchronizationContext? _previousContext;
+
+    [TestInitialize]
+    public void ShowPanel()
+    {
+        // Otherwise DoEvents takes the context away again whenever it returns, because no message
+        // loop is running, and the next await would resume on another thread. An app has one.
+        _previousContext = SynchronizationContext.Current;
+        WindowsFormsSynchronizationContext.AutoInstall = false;
+        SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+
+        _folder = Directory.CreateTempSubdirectory("CDS.ScriptChat.Tests.");
+        _panel = new ScriptChatPanel
+        {
+            Dock = DockStyle.Fill,
+            ScriptTextProvider = () => "var x = 1;",
+            ClipboardReader = () => null,
+            FilePicker = () => [],
+        };
+        _panel.AttachSession(new ScriptChatSession(_client));
+        _form = new Form
+        {
+            ShowInTaskbar = false,
+            StartPosition = FormStartPosition.Manual,
+            Location = new Point(-20_000, -20_000),
+            ClientSize = new Size(420, 560),
+        };
+        _form.Controls.Add(_panel);
+        _form.Show();
+    }
+
+    [TestCleanup]
+    public void Close()
+    {
+        _form.Dispose();
+        _folder.Delete(recursive: true);
+        SynchronizationContext.SetSynchronizationContext(_previousContext);
+        WindowsFormsSynchronizationContext.AutoInstall = true;
+    }
+
+    [TestMethod]
+    public async Task ChosenFile_IsShownSentAndNamedInTheTranscript()
+    {
+        var path = AddFile("part.png", Pictures.Encode(300, 200, ImageFormat.Png));
+        _panel.FilePicker = () => [path];
+
+        Find<Button>("_attachButton").PerformClick();
+        WaitUntil(() => Views.Count == 1 && Views[0].Picture is not null);
+        Find<TextBox>("_inputTextBox").Text = "What is this?";
+        await _panel.SendCurrentInputAsync();
+
+        _client.ReceivedRequests.Single()[^1].Contents.OfType<DataContent>().Should().ContainSingle();
+        Views.Should().BeEmpty();
+        Transcript.Should().Contain("[Image: PNG, 1 KB]").And.NotContain("part.png");
+    }
+
+    [TestMethod]
+    public async Task DescribedImage_ShowsExactlyWhatTheModelIsTold_BeforeAndAfterSending()
+    {
+        // Markdown and mnemonic characters would be lost if it were shown as anything but plain text.
+        const string Description = "Slot *1* & <b>2</b>, at half_size_";
+        _panel.HostImageProvider = () => Pictures.Image(30, 20, Description);
+
+        Find<Button>("_attachHostImageButton").PerformClick();
+        var label = Find<Label>("_descriptionLabel");
+        label.Visible.Should().BeTrue();
+        label.Text.Should().Be(Description);
+        label.UseMnemonic.Should().BeFalse();
+
+        Find<TextBox>("_inputTextBox").Text = "What is this?";
+        await _panel.SendCurrentInputAsync();
+
+        Transcript.Should().Contain("] " + Description);
+        Transcript.IndexOf(Description, StringComparison.Ordinal)
+            .Should().BeLessThan(Transcript.IndexOf("What is this?", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void ImageWithNoDescription_ShowsNoEmptyLabel()
+    {
+        _panel.Controller.AttachImage(Pictures.Image(30, 20));
+
+        Find<Label>("_descriptionLabel").Visible.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void ConversationWithImages_WhenAttached_NamesThemInTheTranscript()
+    {
+        var session = new ScriptChatSession(new FakeChatClient(FakeChatClient.Text("ok")));
+        session.SendAsync("Look", "var x = 1;", [Pictures.Image(30, 20, "Slot 1"), Pictures.Image(30, 20)], default)
+            .GetAwaiter().GetResult();
+
+        _panel.AttachSession(session);
+
+        Transcript.Split("[Image: PNG").Should().HaveCount(3);
+        Transcript.Should().Contain("] Slot 1");
+    }
+
+    [TestMethod]
+    public void RemoveButton_TakesOutItsOwnImageAndDisposesItsPicture()
+    {
+        var second = Pictures.Image(40, 40);
+        _panel.Controller.AttachImage(Pictures.Image(40, 40));
+        _panel.Controller.AttachImage(second);
+        WaitUntil(() => Views.Count == 2 && Views.All(view => view.Picture is not null));
+        var removed = Views[0];
+        var picture = removed.Picture!;
+
+        removed.Controls.Find("_removeButton", searchAllChildren: true).OfType<Button>().Single().PerformClick();
+
+        _panel.Controller.Attachments.Should().Equal(second);
+        Views.Should().ContainSingle();
+        removed.IsDisposed.Should().BeTrue();
+        IsDisposed(picture).Should().BeTrue();
+        _form.ActiveControl.Should().NotBeNull();
+    }
+
+    [TestMethod]
+    public void AttachmentsPanel_IsShownOnlyWhileThereAreImages()
+    {
+        var area = Find<FlowLayoutPanel>("_attachmentsPanel");
+        area.Visible.Should().BeFalse();
+
+        var image = Pictures.Image(40, 40);
+        _panel.Controller.AttachImage(image);
+        area.Visible.Should().BeTrue();
+        _panel.Controller.RemoveAttachment(image);
+
+        area.Visible.Should().BeFalse();
+    }
+
+    [TestMethod]
+    [DataRow(WmPaste, 0, DisplayName = "Right-click menu")]
+    [DataRow(WmChar, CtrlV, DisplayName = "Ctrl+V")]
+    public void Paste_Bitmap_IsAttachedAsPng(int message, int parameter)
+    {
+        using var bitmap = Pictures.Bitmap(30, 20);
+        SetClipboard(data => data.SetImage(bitmap));
+
+        _ = SendMessage(Find<TextBox>("_inputTextBox").Handle, message, parameter, 0);
+        WaitUntil(() => _panel.Controller.Attachments.Count == 1);
+
+        _panel.Controller.Attachments.Single().MediaType.Should().Be("image/png");
+        Find<TextBox>("_inputTextBox").Text.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void Paste_BitmapTheHostIsStillShowing_LeavesItUsable()
+    {
+        // A data object from this same app gives back the very bitmap that was put into it.
+        using var bitmap = Pictures.Bitmap(30, 20);
+        SetClipboard(data => data.SetData(DataFormats.Bitmap, bitmap));
+
+        Paste();
+        WaitUntil(() => _panel.Controller.Attachments.Count == 1);
+
+        IsDisposed(bitmap).Should().BeFalse();
+        Paste();
+        WaitUntil(() => _panel.Controller.Attachments.Count == 2);
+    }
+
+    [TestMethod]
+    public void ChosenFile_StillBeingRead_HasAlreadyMovedFocusToTheInput()
+    {
+        var path = AddFile("part.png", Pictures.Encode(300, 200, ImageFormat.Png));
+        _panel.FilePicker = () => [path];
+        Find<Button>("_attachButton").Focus();
+
+        Find<Button>("_attachButton").PerformClick();
+
+        _panel.ActiveControl.Should().BeSameAs(Find<TextBox>("_inputTextBox"));
+        Find<Button>("_attachButton").Focus();
+        WaitUntil(() => _panel.Controller.Attachments.Count == 1);
+        _panel.ActiveControl.Should().BeSameAs(Find<Button>("_attachButton"), "focus is not taken once the read ends");
+    }
+
+    [TestMethod]
+    public void Paste_FileWithItsNameAsText_AttachesTheFile()
+    {
+        var path = AddFile("part.jpg", Pictures.Encode(30, 20, ImageFormat.Jpeg));
+        SetClipboard(data =>
+        {
+            data.SetData(DataFormats.FileDrop, new[] { path });
+            data.SetText("part.jpg");
+        });
+
+        Paste().Should().BeTrue();
+        WaitUntil(() => _panel.Controller.Attachments.Count == 1);
+
+        _panel.Controller.Attachments.Single().MediaType.Should().Be("image/jpeg");
+    }
+
+    [TestMethod]
+    public void Paste_TextWithAPictureOfIt_IsLeftToTheTextBox()
+    {
+        using var bitmap = Pictures.Bitmap(30, 20);
+        SetClipboard(data =>
+        {
+            data.SetText("cells from a spreadsheet");
+            data.SetImage(bitmap);
+        });
+
+        Paste().Should().BeFalse();
+
+        _panel.Controller.Attachments.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void Paste_ClipboardLocked_IsLeftToTheTextBox()
+    {
+        _panel.ClipboardReader = () => throw new ExternalException("locked by another app");
+
+        Paste().Should().BeFalse();
+
+        Status.Should().NotContain("image");
+    }
+
+    [TestMethod]
+    public async Task Paste_ThenEnterStraightAway_DoesNotSendWithoutTheImage()
+    {
+        using var bitmap = Pictures.Bitmap(2000, 2000);
+        SetClipboard(data => data.SetImage(bitmap));
+        Find<TextBox>("_inputTextBox").Text = "What is this?";
+
+        Paste();
+        await _panel.SendCurrentInputAsync();
+
+        _client.ReceivedRequests.Should().BeEmpty();
+        WaitUntil(() => _panel.Controller.Attachments.Count == 1);
+        Find<TextBox>("_inputTextBox").Text.Should().Be("What is this?");
+    }
+
+    [TestMethod]
+    public void Paste_FilesOfWhichOneIsAnImage_AttachesItAndSaysWhyNotTheOthers()
+    {
+        var paths = new[]
+        {
+            AddFile("part.png", Pictures.Encode(30, 20, ImageFormat.Png)),
+            AddFile("notes.txt", [.. "hello there"u8]),
+            _folder.FullName,
+        };
+        SetClipboard(data => data.SetData(DataFormats.FileDrop, paths));
+
+        Paste();
+        WaitUntil(() => Status.StartsWith("Not attached: 2 of 3.", StringComparison.Ordinal));
+
+        Status.Should().Contain("PNG, JPEG, GIF and WebP");
+        _panel.Controller.Attachments.Should().ContainSingle();
+    }
+
+    [TestMethod]
+    public void FilePicker_Fails_SaysSoOnTheStatusLine()
+    {
+        _panel.FilePicker = () => throw new InvalidOperationException("no dialogue here");
+
+        Find<Button>("_attachButton").PerformClick();
+
+        WaitUntil(() => Status.Contains("no dialogue here", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void HostImageButton_IsShownOnlyWhenTheHostOffersImages()
+    {
+        var button = Find<Button>("_attachHostImageButton");
+        button.Visible.Should().BeFalse();
+
+        _panel.HostImageProvider = () => null;
+        button.Visible.Should().BeTrue();
+        button.PerformClick();
+        Status.Should().Contain("no image");
+
+        _panel.HostImageProvider = null;
+        button.Visible.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void HostPanel_HostImageProvider_ReachesTheInnerPanel()
+    {
+        using var host = new ScriptChatHostPanel();
+        Func<ScriptChatImage?> provider = () => null;
+
+        host.HostImageProvider = provider;
+
+        host.HostImageProvider.Should().BeSameAs(provider);
+        host.Controls.Find("_chatPanel", searchAllChildren: true).OfType<ScriptChatPanel>().Single()
+            .HostImageProvider.Should().BeSameAs(provider);
+    }
+
+    [TestMethod]
+    public void AttachButtons_WhileATurnIsInFlight_AreDisabled()
+    {
+        var held = new HeldChatClient();
+        _panel.AttachSession(new ScriptChatSession(held));
+        _panel.HostImageProvider = () => null;
+        Find<TextBox>("_inputTextBox").Text = "hello";
+
+        var sending = _panel.SendCurrentInputAsync();
+
+        Find<Button>("_attachButton").Enabled.Should().BeFalse();
+        Find<Button>("_attachHostImageButton").Enabled.Should().BeFalse();
+        held.Release(FakeChatClient.Text("ok"));
+        WaitUntil(() => sending.IsCompleted);
+        Find<Button>("_attachButton").Enabled.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void AttachButtons_ToolTips_SayThatAnImageIsSentAgain()
+    {
+        var toolTip = (ToolTip)typeof(ScriptChatPanel)
+            .GetField("_toolTip", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_panel)!;
+
+        foreach (var name in new[] { "_attachButton", "_attachHostImageButton" })
+        {
+            toolTip.GetToolTip(Find<Button>(name)).Should().Contain("again with every later one");
+        }
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(UndrawableImages))]
+    public void ImageThatCannotBeDrawn_SaysSoAndIsStillAttached(string name, ScriptChatImage image)
+    {
+        _panel.Controller.AttachImage(image).Should().BeTrue(name);
+
+        WaitUntil(() => Views.Single().Controls.Find("_noPreviewLabel", searchAllChildren: true).Single().Visible);
+
+        Views.Single().Picture.Should().BeNull();
+    }
+
+    public static IEnumerable<object[]> UndrawableImages()
+    {
+        yield return ["nothing after the header", TestImages.PngImage()];
+
+        // Only the header says that it is huge.
+        var huge = Pictures.Encode(30, 20, ImageFormat.Png);
+        BinaryPrimitives.WriteInt32BigEndian(huge.AsSpan(16), 30_000);
+        BinaryPrimitives.WriteInt32BigEndian(huge.AsSpan(20), 30_000);
+        yield return ["too many pixels", new ScriptChatImage(huge, "image/png")];
+
+        var webP = Convert.FromBase64String("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA");
+        yield return ["WebP", new ScriptChatImage(webP, "image/webp")];
+    }
+
+    [TestMethod]
+    public void LargeImage_IsKeptSmallInMemoryAndInShape()
+    {
+        _panel.Controller.AttachImage(Pictures.Image(3000, 1500));
+
+        WaitUntil(() => Views.Single().Picture is not null);
+
+        var picture = Views.Single().Picture!;
+        picture.Width.Should().BeLessThan(600);
+        picture.Width.Should().Be(picture.Height * 2);
+    }
+
+    [TestMethod]
+    public void Panel_DisposedWhileAnImageIsDecoded_DoesNotThrow()
+    {
+        _panel.Controller.AttachImage(Pictures.Image(3000, 3000));
+        var view = Views.Single();
+
+        _form.Dispose();
+        for (var i = 0; i < 20; i++)
+        {
+            Application.DoEvents();
+            Thread.Sleep(10);
+        }
+
+        view.IsDisposed.Should().BeTrue();
+        view.Picture.Should().BeNull();
+    }
+
+    [TestMethod]
+    [DataRow(9F, 280)]
+    [DataRow(9F, 420)]
+    [DataRow(13.5F, 420)]
+    [DataRow(13.5F, 640)]
+    [DataRow(18F, 560)]
+    [DataRow(18F, 840)]
+    public void Images_AtAnyScale_FitAcrossThePanel(float fontSize, int width)
+    {
+        using var font = new Font("Segoe UI", fontSize);
+        _form.Font = font;
+        _form.ClientSize = new Size(width, (int)(560 * fontSize / 9));
+        _panel.HostImageProvider = () => null;
+        for (var i = 0; i < 6; i++)
+        {
+            _panel.Controller.AttachImage(Pictures.Image(400, 300, i % 2 == 0
+                ? "Original 4096 x 3000, 16-bit mono (CV_16UC1), shown here at quarter size and stretched to 8-bit."
+                : null));
+        }
+
+        Application.DoEvents();
+
+        var area = Find<FlowLayoutPanel>("_attachmentsPanel");
+        area.HorizontalScroll.Visible.Should().BeFalse();
+        area.Height.Should().BeLessThanOrEqualTo((int)(150 * _panel.CurrentAutoScaleDimensions.Height / 15) + 2);
+        foreach (var view in Views)
+        {
+            view.Left.Should().BeGreaterThanOrEqualTo(0);
+            view.Right.Should().BeLessThanOrEqualTo(area.ClientSize.Width);
+            AssertHoldsItsChildren(view);
+        }
+
+        foreach (var name in new[] { "_attachButton", "_attachHostImageButton" })
+        {
+            var button = Find<Button>(name);
+            button.Parent!.ClientRectangle.Contains(button.Bounds).Should().BeTrue($"{name} is {button.Bounds} in {button.Parent.ClientRectangle}");
+            button.Width.Should().BeGreaterThanOrEqualTo(button.PreferredSize.Width);
+        }
+
+        Find<TextBox>("_inputTextBox").Height.Should().BeGreaterThan((int)(40 * fontSize / 9));
+        Find<MarkdownTextBox>("_transcriptTextBox").Height.Should().BeGreaterThan((int)(120 * fontSize / 9));
+    }
+
+    private static void AssertHoldsItsChildren(Control parent)
+    {
+        foreach (Control child in parent.Controls)
+        {
+            if (child.Visible)
+            {
+                parent.ClientRectangle.Contains(child.Bounds).Should().BeTrue($"{child.Name} is {child.Bounds} in {parent.Name} {parent.ClientRectangle}");
+                AssertHoldsItsChildren(child);
+            }
+        }
+    }
+
+    private List<AttachedImageView> Views =>
+        [.. Find<FlowLayoutPanel>("_attachmentsPanel").Controls.OfType<AttachedImageView>()];
+
+    private string Status => Find<Label>("_statusLabel").Text;
+
+    private string Transcript => Find<MarkdownTextBox>("_transcriptTextBox").Text;
+
+    private T Find<T>(string name)
+        where T : Control =>
+        _panel.Controls.Find(name, searchAllChildren: true).OfType<T>().First();
+
+    private string AddFile(string name, byte[] contents)
+    {
+        var path = Path.Combine(_folder.FullName, name);
+        File.WriteAllBytes(path, contents);
+        return path;
+    }
+
+    private void SetClipboard(Action<DataObject> fill)
+    {
+        var data = new DataObject();
+        fill(data);
+        _panel.ClipboardReader = () => data;
+    }
+
+    /// <summary>
+    /// Pastes without going through the text box, which would paste the user's real clipboard
+    /// whenever the panel leaves it to.
+    /// </summary>
+    /// <returns>Whether the panel took it.</returns>
+    private bool Paste()
+    {
+        var e = new CancelEventArgs();
+        _panel.OnInputPasting(_panel, e);
+        return e.Cancel;
+    }
+
+    private static void WaitUntil(Func<bool> condition)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        while (!condition())
+        {
+            if (stopwatch.Elapsed > TimeSpan.FromSeconds(10)) { throw new TimeoutException("It never happened."); }
+
+            Application.DoEvents();
+            Thread.Sleep(5);
+        }
+    }
+
+    private static bool IsDisposed(Image image)
+    {
+        try
+        {
+            _ = image.Width;
+            return false;
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+    }
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern nint SendMessage(nint window, int message, nint wParam, nint lParam);
+}

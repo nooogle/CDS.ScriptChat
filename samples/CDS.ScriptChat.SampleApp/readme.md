@@ -4,7 +4,7 @@ A widget inspection station with a C# script editor. It exists to show what adop
 `CDS.ScriptChat` actually costs in an app that was not built around it. This one is WinForms; there is
 an [Avalonia version](../CDS.ScriptChat.Avalonia.SampleApp/readme.md) for Windows and macOS.
 
-**The whole integration is two calls**, in `MainForm.InitializeChat`:
+**The whole integration is two calls**, plus one line [to offer an image](#asking-about-an-image), in `MainForm.InitializeChat`:
 
 ```csharp
 _chatPanel.AddScript(
@@ -33,6 +33,27 @@ cannot drift apart.
 `UseStoredKey` handles the whole API-key story: loading the user's key at startup, opening the
 settings dialogue when they ask for it, and remembering the provider and model they chose. The key
 is encrypted under the current Windows account and never leaves the provider SDK call.
+
+## Asking about an image
+
+The picture above the output shows the parts on the fixture, with two out of tolerance in red. The
+sample offers it to the chat, which adds the **Attach current image** button:
+
+```csharp
+_chatPanel.HostImageProvider = () => new ScriptChatImage(_fixtureView.ToPng(), "image/png")
+{
+    Description = "The parts on the fixture, as this app draws them. It is a diagram and not a photo.",
+};
+```
+
+`Description` is sent to the model with the image, and the user sees it too. Press the button, then
+ask:
+
+> *Which parts are out of tolerance in this picture, and would the script catch them?*
+
+You can also attach your own image with **Attach image…** or by pasting it. An attached image goes to
+the AI provider again with every later message until you start a new conversation. See
+[What leaves the user's computer](../../README.md#what-leaves-the-users-computer).
 
 ## Two things to copy into your own app
 

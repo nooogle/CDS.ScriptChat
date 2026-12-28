@@ -128,7 +128,7 @@ public sealed class LayoutScalingTests
     private static List<string> LayoutProblems(Control parent)
     {
         List<string> problems = [];
-        Control[] children = [.. parent.Controls.Cast<Control>().Where(c => c.Name.StartsWith('_') && c.Width > 0 && c.Height > 0)];
+        Control[] children = [.. parent.Controls.Cast<Control>().Where(c => c.Visible && c.Name.StartsWith('_') && c.Width > 0 && c.Height > 0)];
 
         foreach (var child in children)
         {

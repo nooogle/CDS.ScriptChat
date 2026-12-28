@@ -34,6 +34,7 @@ partial class MainForm
         _scriptLabel = new System.Windows.Forms.Label();
         _scriptTextBox = new System.Windows.Forms.TextBox();
         _runButton = new System.Windows.Forms.Button();
+        _fixtureView = new CDS.ScriptChat.SampleApp.FixtureView();
         _outputTextBox = new System.Windows.Forms.TextBox();
         _chatPanel = new CDS.ScriptChat.WinForms.ScriptChatHostPanel();
         ((System.ComponentModel.ISupportInitialize)_splitContainer).BeginInit();
@@ -61,15 +62,17 @@ partial class MainForm
         _leftLayout.Controls.Add(_scriptLabel, 0, 0);
         _leftLayout.Controls.Add(_scriptTextBox, 0, 1);
         _leftLayout.Controls.Add(_runButton, 0, 2);
-        _leftLayout.Controls.Add(_outputTextBox, 0, 3);
+        _leftLayout.Controls.Add(_fixtureView, 0, 3);
+        _leftLayout.Controls.Add(_outputTextBox, 0, 4);
         _leftLayout.Dock = System.Windows.Forms.DockStyle.Fill;
         _leftLayout.Location = new System.Drawing.Point(0, 0);
         _leftLayout.Name = "_leftLayout";
-        _leftLayout.RowCount = 4;
+        _leftLayout.RowCount = 5;
         _leftLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         _leftLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
         _leftLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
-        _leftLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 180F));
+        _leftLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 136F));
+        _leftLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 150F));
         _leftLayout.Size = new System.Drawing.Size(700, 720);
         _leftLayout.TabIndex = 0;
         //
@@ -92,14 +95,14 @@ partial class MainForm
         _scriptTextBox.Multiline = true;
         _scriptTextBox.Name = "_scriptTextBox";
         _scriptTextBox.ScrollBars = System.Windows.Forms.ScrollBars.Both;
-        _scriptTextBox.Size = new System.Drawing.Size(694, 470);
+        _scriptTextBox.Size = new System.Drawing.Size(694, 364);
         _scriptTextBox.TabIndex = 1;
         _scriptTextBox.WordWrap = false;
         //
         // _runButton
         //
         _runButton.AutoSize = true;
-        _runButton.Location = new System.Drawing.Point(3, 502);
+        _runButton.Location = new System.Drawing.Point(3, 396);
         _runButton.Name = "_runButton";
         _runButton.Size = new System.Drawing.Size(120, 27);
         _runButton.TabIndex = 2;
@@ -107,17 +110,27 @@ partial class MainForm
         _runButton.UseVisualStyleBackColor = true;
         _runButton.Click += OnRunButtonClick;
         //
+        // _fixtureView
+        //
+        _fixtureView.AccessibleName = "Parts on the fixture";
+        _fixtureView.Dock = System.Windows.Forms.DockStyle.Fill;
+        _fixtureView.Location = new System.Drawing.Point(3, 437);
+        _fixtureView.Name = "_fixtureView";
+        _fixtureView.Size = new System.Drawing.Size(694, 130);
+        _fixtureView.TabIndex = 3;
+        _fixtureView.TabStop = false;
+        //
         // _outputTextBox
         //
         _outputTextBox.Dock = System.Windows.Forms.DockStyle.Fill;
         _outputTextBox.Font = new System.Drawing.Font("Cascadia Mono", 9F);
-        _outputTextBox.Location = new System.Drawing.Point(3, 535);
+        _outputTextBox.Location = new System.Drawing.Point(3, 573);
         _outputTextBox.Multiline = true;
         _outputTextBox.Name = "_outputTextBox";
         _outputTextBox.ReadOnly = true;
         _outputTextBox.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
-        _outputTextBox.Size = new System.Drawing.Size(694, 174);
-        _outputTextBox.TabIndex = 3;
+        _outputTextBox.Size = new System.Drawing.Size(694, 144);
+        _outputTextBox.TabIndex = 4;
         //
         // _chatPanel
         //
@@ -152,6 +165,7 @@ partial class MainForm
     private System.Windows.Forms.Label _scriptLabel;
     private System.Windows.Forms.TextBox _scriptTextBox;
     private System.Windows.Forms.Button _runButton;
+    private CDS.ScriptChat.SampleApp.FixtureView _fixtureView;
     private System.Windows.Forms.TextBox _outputTextBox;
     private CDS.ScriptChat.WinForms.ScriptChatHostPanel _chatPanel;
 }
