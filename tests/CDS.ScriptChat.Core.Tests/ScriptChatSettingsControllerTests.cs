@@ -99,7 +99,7 @@ public sealed class ScriptChatSettingsControllerTests
         controller.Apply();
 
         raised.Should().BeFalse();
-        controller.StatusText.Should().Be("Could not store the key, so it was not applied. The key store failed.");
+        controller.StatusText.Should().Be("Could not store the key, so it was not applied. The key store failed. A key stored earlier may have been removed.");
     }
 
     [TestMethod]
@@ -357,7 +357,7 @@ public sealed class ScriptChatSettingsControllerTests
         controller.ApiKey = QuotingKeyStore.Key;
 
         controller.Apply();
-        controller.StatusText.Should().Be("Could not store the key, so it was not applied. The key store failed.");
+        controller.StatusText.Should().Be("Could not store the key, so it was not applied. The key store failed. A key stored earlier may have been removed.");
         controller.ForgetKey();
         controller.StatusText.Should().Be("Could not remove the stored key. The key store failed.");
 

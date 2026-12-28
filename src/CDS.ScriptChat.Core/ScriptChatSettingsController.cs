@@ -550,7 +550,8 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged, IDisp
             // By type alone, here and wherever the store is used: a host's store was handed the
             // key, and could put it in its message (D34).
             _logger.ApiKeyStoreFailed("store", options.Provider, ex.GetType().Name, ex.HResult);
-            StatusText = $"Could not store the key, so it was not applied. {DescribeStoreFailure(ex)}";
+            // A store may have to remove the previous key first, as Keychain does (D35).
+            StatusText = $"Could not store the key, so it was not applied. {DescribeStoreFailure(ex)} A key stored earlier may have been removed.";
             return false;
         }
     }

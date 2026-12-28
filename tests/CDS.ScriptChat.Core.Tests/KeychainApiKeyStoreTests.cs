@@ -182,7 +182,7 @@ public sealed class KeychainApiKeyStoreTests
 
         controller.ApiKey = Key;
         controller.Apply();
-        controller.StatusText.Should().Be($"Could not store the key, so it was not applied. {reason}");
+        controller.StatusText.Should().Be($"Could not store the key, so it was not applied. {reason} A key stored earlier may have been removed.");
         controller.ApiKey.Should().Be(Key, "the user should not have to enter it again");
         applied.Should().BeFalse();
 
