@@ -1,7 +1,8 @@
 # Sample — adding AI script chat to an ordinary app
 
 A widget inspection station with a C# script editor. It exists to show what adopting
-`CDS.ScriptChat` actually costs in an app that was not built around it.
+`CDS.ScriptChat` actually costs in an app that was not built around it. This one is WinForms; there is
+an [Avalonia version](../CDS.ScriptChat.Avalonia.SampleApp/readme.md) for Windows and macOS.
 
 **The whole integration is two calls**, in `MainForm.InitializeChat`:
 

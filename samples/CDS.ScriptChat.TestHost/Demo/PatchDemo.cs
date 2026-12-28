@@ -1,24 +1,24 @@
 using CDS.ScriptChat.Core;
-using CDS.ScriptChat.WinForms;
 
 using Microsoft.Extensions.AI;
 
 namespace CDS.ScriptChat.TestHost.Demo;
 
 /// <summary>
-/// Seeds the chat panel with one canned turn that proposes a patch edit, without a real provider
-/// key — the fixture <c>--demo=patch</c> launches this for UI-automation coverage of the
-/// diff/accept UI (Job 3's <c>propose_script_patch</c>) against a real, painted window.
+/// A conversation with one canned turn that proposes a patch edit, without a real provider
+/// key — the fixture <c>--demo=patch</c> launches to show the diff/accept UI (Job 3's
+/// <c>propose_script_patch</c>) in a real, painted window. Shared by the WinForms and Avalonia
+/// test hosts.
 /// </summary>
 internal static class PatchDemo
 {
     /// <summary>The reply the assistant turn carries once seeded — read back by UI tests.</summary>
     public const string Reply = "I've added a rebase step before the return, so downstream stages see aligned coordinates.";
 
-    /// <summary>Attaches a fresh session to <paramref name="panel"/> with one seeded proposal turn.</summary>
-    /// <param name="panel">The chat panel to seed.</param>
+    /// <summary>Creates a session with one seeded proposal turn, for a chat panel to attach.</summary>
     /// <param name="script">The script the patch is proposed against.</param>
-    public static async Task SeedAsync(ScriptChatPanel panel, string script)
+    /// <returns>The session.</returns>
+    public static async Task<ScriptChatSession> CreateSessionAsync(string script)
     {
         var call = new FunctionCallContent(
             Guid.NewGuid().ToString("N"),
@@ -38,7 +38,7 @@ internal static class PatchDemo
 
         var session = new ScriptChatSession(new DemoToolCallChatClient(call, Reply));
         await session.SendAsync("Rebase the frame before returning it.", script);
-        panel.AttachSession(session);
+        return session;
     }
 
     /// <summary>Replies with one scripted tool call, then plain text — no network call.</summary>

@@ -1,12 +1,11 @@
 using CDS.ScriptChat.Core;
-using CDS.ScriptChat.WinForms;
 
 namespace CDS.ScriptChat.TestHost.Demo;
 
 /// <summary>
-/// Seeds the chat panel with one canned turn carrying Markdown prose and a table, without a real
-/// provider key — the fixture <c>--demo=markdown</c> launches for UI-automation coverage of
-/// <see cref="MarkdownTextBox"/> against a real, painted window.
+/// A conversation with one canned turn carrying Markdown prose and a table, without a real
+/// provider key — the fixture <c>--demo=markdown</c> launches to show the transcript in a real,
+/// painted window. Shared by the WinForms and Avalonia test hosts.
 /// </summary>
 internal static class MarkdownDemo
 {
@@ -22,13 +21,13 @@ internal static class MarkdownDemo
         | `Cv2.HoughLinesP(img, rho, theta, threshold, minLineLength, maxLineGap)` | Gives endpoints; `maxLineGap` bridges dropouts in a broken faint line. |
         """;
 
-    /// <summary>Attaches a fresh session to <paramref name="panel"/> with one seeded turn.</summary>
-    /// <param name="panel">The chat panel to seed.</param>
+    /// <summary>Creates a session with one seeded turn, for a chat panel to attach.</summary>
     /// <param name="script">The script text the seeded turn is sent against.</param>
-    public static async Task SeedAsync(ScriptChatPanel panel, string script)
+    /// <returns>The session.</returns>
+    public static async Task<ScriptChatSession> CreateSessionAsync(string script)
     {
         var session = new ScriptChatSession(new EchoChatClient(Reply));
         await session.SendAsync("Show me a table of line detectors.", script);
-        panel.AttachSession(session);
+        return session;
     }
 }

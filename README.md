@@ -226,6 +226,10 @@ different thing — a diagnostic harness with CSV logging and seeded
 conversations. Launch it with `--demo=patch` or `--demo=markdown` to see a
 conversation without a real API key (the fixtures behind the screenshot above).
 
+Both are WinForms. [`CDS.ScriptChat.Avalonia.SampleApp`](samples/CDS.ScriptChat.Avalonia.SampleApp/)
+and [`CDS.ScriptChat.Avalonia.TestHost`](samples/CDS.ScriptChat.Avalonia.TestHost/)
+are the same two apps for Windows and macOS.
+
 ### The manual path
 
 If your host already has its own symbol engine — a live editor compilation,

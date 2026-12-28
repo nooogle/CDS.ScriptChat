@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<IsPackable>false</IsPackable>
+		<RootNamespace>CDS.ScriptChat.SampleApp</RootNamespace>
+		<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+
+		<!-- lookup_symbol reads this assembly's documentation from the .xml beside the .dll. Without
+		     this it returns correct signatures with no prose. Copy this line into your own app. -->
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<NoWarn>$(NoWarn);CS1591</NoWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\CDS.ScriptChat.Avalonia\CDS.ScriptChat.Avalonia.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Avalonia.Desktop" />
+		<PackageReference Include="Avalonia.Fonts.Inter" />
+		<PackageReference Include="Avalonia.Themes.Fluent" />
+		<!-- This app's choice of editor. The chat panel reaches the script through two delegates and
+		     works with any control (D15). -->
+		<PackageReference Include="CDS.CSharpScript2.AvaloniaEditor" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- What scripts can use, and the prose about it: the same as in the WinForms sample. -->
+		<Compile Include="..\CDS.ScriptChat.SampleApp\InspectionApi.cs" Link="InspectionApi.cs" />
+		<Compile Include="..\CDS.ScriptChat.SampleApp\ScriptGlobals.cs" Link="ScriptGlobals.cs" />
+		<Content Include="..\CDS.ScriptChat.SampleApp\scriptchat.context.md" Link="scriptchat.context.md" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+</Project>

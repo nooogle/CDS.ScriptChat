@@ -34,6 +34,9 @@ ChatPanel.UseStoredKey("MyApp");    // settings window, and the key where it can
 > Set `<GenerateDocumentationFile>true</GenerateDocumentationFile>` in your app,
 > or `lookup_symbol` returns correct signatures with no documentation.
 
+There is a complete example in
+[`samples/CDS.ScriptChat.Avalonia.SampleApp`](https://github.com/nooogle/CDS.ScriptChat/tree/master/samples/CDS.ScriptChat.Avalonia.SampleApp).
+
 ## Where the API key is kept
 
 | | `UseStoredKey("MyApp")` |

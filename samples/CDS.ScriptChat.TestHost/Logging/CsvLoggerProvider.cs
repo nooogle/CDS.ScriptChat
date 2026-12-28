@@ -23,10 +23,9 @@ namespace CDS.ScriptChat.TestHost.Logging;
 /// to them keeps its file handle open for the life of the process.
 /// </para>
 /// <para>
-/// <b>The file can contain the user's script and the model's replies</b>, because the test host
-/// runs at <see cref="LogLevel.Trace"/> (D16). Treat it as you would the script itself: it is
-/// written under the current user's local application data, and is not sent anywhere. API keys
-/// are never written to it at any level (D3).
+/// The file never contains a prompt, script, reply or API key, because the library logs none of them
+/// at any level (D3, D17). It is written under the current user's local application data, and is not
+/// sent anywhere.
 /// </para>
 /// </remarks>
 internal sealed class CsvLoggerProvider : ILoggerProvider, ISupportExternalScope

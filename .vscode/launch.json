@@ -5,6 +5,39 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "Debug Avalonia SampleApp",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-avalonia-sampleapp",
+            "program": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.SampleApp/bin/Debug/net10.0/CDS.ScriptChat.Avalonia.SampleApp.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.SampleApp/bin/Debug/net10.0",
+            "console": "internalConsole",
+            "stopAtEntry": false
+        },
+        {
+            "name": "Debug Avalonia TestHost",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-avalonia-testhost",
+            "program": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.TestHost/bin/Debug/net10.0/CDS.ScriptChat.Avalonia.TestHost.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.TestHost/bin/Debug/net10.0",
+            "console": "internalConsole",
+            "stopAtEntry": false
+        },
+        {
+            "name": "Debug Avalonia TestHost (patch demo)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-avalonia-testhost",
+            "program": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.TestHost/bin/Debug/net10.0/CDS.ScriptChat.Avalonia.TestHost.dll",
+            "args": ["--demo=patch"],
+            "cwd": "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.TestHost/bin/Debug/net10.0",
+            "console": "internalConsole",
+            "stopAtEntry": false
+        },
+        {
             "name": "Debug SampleApp",
             "type": "coreclr",
             "request": "launch",
