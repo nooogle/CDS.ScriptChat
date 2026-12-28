@@ -1,6 +1,7 @@
 using System.ClientModel;
 
 using Anthropic;
+using Anthropic.Models.Messages;
 
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -90,10 +91,35 @@ public static class ScriptChatClientFactory
         return client;
     }
 
-    private static IChatClient CreateClaudeClient(ScriptChatClientOptions options)
+    /// <summary>Creates the Claude client, with prompt caching on.</summary>
+    /// <param name="options">The key and model to use.</param>
+    /// <param name="httpMessageHandler">What tests send through in place of the network.</param>
+    /// <returns>The client.</returns>
+    /// <remarks>
+    /// Everything said so far goes with every message, images included, and Claude charges the full
+    /// price for it unless the request asks for caching. Anthropic then holds the prompt in its own
+    /// cache for 5 minutes after each use, which is the shortest it offers (D39).
+    /// </remarks>
+    internal static IChatClient CreateClaudeClient(ScriptChatClientOptions options, HttpMessageHandler? httpMessageHandler = null)
     {
-        var client = new AnthropicClient { ApiKey = options.ApiKey };
-        return client.AsIChatClient(options.ModelId, options.MaxOutputTokens);
+        var client = httpMessageHandler is null
+            ? new AnthropicClient { ApiKey = options.ApiKey }
+            : new AnthropicClient { ApiKey = options.ApiKey, HttpClient = new HttpClient(httpMessageHandler), MaxRetries = 0 };
+
+        // Locals, so that the client does not hold on to the options and the key in them (D3).
+        var modelId = options.ModelId;
+        var maxOutputTokens = options.MaxOutputTokens;
+
+        return client.AsIChatClient(modelId, maxOutputTokens)
+            .AsBuilder()
+            .ConfigureOptions(chatOptions => chatOptions.RawRepresentationFactory ??= _ => new MessageCreateParams
+            {
+                Model = chatOptions.ModelId ?? modelId,
+                MaxTokens = chatOptions.MaxOutputTokens ?? maxOutputTokens,
+                Messages = [],
+                CacheControl = new CacheControlEphemeral(),
+            })
+            .Build();
     }
 
     private static IChatClient CreateOpenAIClient(ScriptChatClientOptions options)

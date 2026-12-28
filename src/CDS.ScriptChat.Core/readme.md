@@ -10,6 +10,10 @@ What it gives you:
 
 - `ScriptChatSession` — the conversation, including the script the assistant is
   reasoning about.
+- `ScriptChatImage` — a PNG, JPEG, GIF or WebP image to send with a message:
+  `session.SendAsync(message, script, [image], cancellationToken)`. A
+  conversation holds up to 20 images and 60 MB, with at most 7.5 MB each.
+  Anything over is refused, never shrunk.
 - `ScriptEditProposal` / `ScriptDiff` — a full-script rewrite, surfaced as a
   diff for the host to accept or reject.
 - `ScriptEditHunk` / `ScriptPatchApplier` — a targeted find/replace patch: one
@@ -55,6 +59,12 @@ For a ready-made UI on top of this, see
 
 **Bring your own key.** A key is stored only if you supply an `IApiKeyStore`, and
 is never logged or transmitted anywhere except the provider SDK call itself.
+
+**Images are sent to the provider again with every later message** in the same
+conversation, as the whole file, including any location stored in a photo. Claude
+requests use Anthropic's prompt caching. Read
+[what leaves the user's computer](https://github.com/nooogle/CDS.ScriptChat#what-leaves-the-users-computer)
+before you let users attach images.
 
 MIT licensed.
 

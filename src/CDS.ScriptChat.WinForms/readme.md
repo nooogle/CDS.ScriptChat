@@ -35,7 +35,10 @@ as a diff and applied only when the user accepts. Only one proposal is ever
 awaiting a decision at a time.
 
 **Bring your own key.** The key is stored per-user under DPAPI and is never
-logged or transmitted anywhere except the provider SDK call itself.
+logged or transmitted anywhere except the provider SDK call itself. Every message
+sends the whole conversation to the provider again, and Claude requests use
+Anthropic's prompt caching. See
+[what leaves the user's computer](https://github.com/nooogle/CDS.ScriptChat#what-leaves-the-users-computer).
 
 Builds on **CDS.ScriptChat.Core**, which holds the provider-agnostic
 conversation engine and the behaviour behind these panels.

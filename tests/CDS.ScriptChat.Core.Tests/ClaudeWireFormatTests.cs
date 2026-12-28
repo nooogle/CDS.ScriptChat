@@ -1,7 +1,5 @@
 using System.Text.Json;
 
-using Anthropic;
-
 using AwesomeAssertions;
 
 using Microsoft.Extensions.AI;
@@ -9,11 +7,9 @@ using Microsoft.Extensions.AI;
 namespace CDS.ScriptChat.Core.Tests;
 
 /// <summary>
-/// Exercises the real Anthropic SDK's request/response wire format — the same construction
-/// pattern <c>ScriptChatClientFactory.CreateClaudeClient</c> uses internally
-/// (<c>new AnthropicClient { ApiKey = ... }.AsIChatClient(modelId, maxOutputTokens)</c>) — against
-/// a fake transport, so the request shape and response parsing are proven without a real network
-/// call or API key.
+/// Exercises the real Anthropic SDK's request/response wire format, through the client that
+/// <c>ScriptChatClientFactory.CreateClaudeClient</c> makes, against a fake transport, so the
+/// request shape and response parsing are proven without a real network call or API key.
 /// </summary>
 /// <remarks>
 /// The Claude counterpart of <see cref="OpenAIWireFormatTests"/>. The fixtures follow the
@@ -139,20 +135,16 @@ public sealed class ClaudeWireFormatTests
         call.Arguments["summary"]!.ToString().Should().Be("Bump x");
     }
 
-    /// <summary>
-    /// Builds an <see cref="IChatClient"/> the same way <c>ScriptChatClientFactory.CreateClaudeClient</c>
-    /// does, but pointed at a fake transport instead of the network.
-    /// </summary>
+    /// <summary>Builds the client production code uses, pointed at a fake transport.</summary>
     private static IChatClient BuildWireLevelClaudeChatClient(
-        string modelId, int maxOutputTokens, RecordingHttpMessageHandler handler)
-    {
-        var client = new AnthropicClient
-        {
-            ApiKey = "test-key",
-            HttpClient = new HttpClient(handler),
-            MaxRetries = 0,
-        };
-
-        return client.AsIChatClient(modelId, maxOutputTokens);
-    }
+        string modelId, int maxOutputTokens, RecordingHttpMessageHandler handler) =>
+        ScriptChatClientFactory.CreateClaudeClient(
+            new ScriptChatClientOptions
+            {
+                Provider = ScriptChatProvider.Claude,
+                ApiKey = "test-key",
+                ModelId = modelId,
+                MaxOutputTokens = maxOutputTokens,
+            },
+            handler);
 }

@@ -299,10 +299,40 @@ A few decisions worth knowing before you integrate:
 - **Switching provider or model resets the conversation.** There's no
   cross-provider history carryover — each configuration change starts a
   fresh session.
-- **No prompt, script, response, or key is ever logged, cached, or sent
-  anywhere except the direct provider SDK call.** This isn't an opt-in default
-  — the capability doesn't exist anywhere in the library, including inside
-  its own dependencies (see the design doc's D17 for how that's enforced).
+- **No prompt, script, image, response, or key is ever logged, cached, or sent
+  by this library anywhere except the direct provider SDK call.** This isn't an
+  opt-in default — the capability doesn't exist anywhere in the library,
+  including inside its own dependencies (see the design doc's D17 for how that's
+  enforced). What the provider itself does is in the next section.
+
+### What leaves the user's computer
+
+Tell your users this. Everything below goes to the provider they chose, under
+their own API key and account, and to nobody else.
+
+- **Every message sends the whole conversation again**: the script as it stood at
+  each message, every prompt and reply, and every attached image. An image is
+  sent again until the user starts a new conversation, or changes provider or
+  model.
+- **An image is sent as the whole file.** Photos can hold the place and time they
+  were taken, and the library does not remove that. Screenshots can show more
+  than was intended.
+- **A sent image cannot be taken back.** Removing one works only before it is
+  sent. A message that failed or was cancelled is left out of later requests, but
+  the provider may already have received it.
+- **Claude requests ask for prompt caching.** Anthropic then keeps a processed
+  form of the conversation in its servers' memory for at least 5 minutes after
+  each use, to make the next message cheaper. Its documentation says that the
+  text itself is not stored for this, and that nothing is shared between
+  organisations ([prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)).
+  OpenAI [caches automatically](https://developers.openai.com/api/docs/guides/prompt-caching),
+  and may keep its cache for longer.
+- **Providers have their own retention rules**, separate from caching. Opus 5.6,
+  the default Claude model, needs an organisation with 30-day retention. Check
+  the terms of the account in use before sending anything confidential.
+
+On the user's computer, images stay in memory for as long as the conversation
+does. The library never writes them to disk.
 
 For the full architecture, the decision log behind choices like these, and
 current milestone status, see

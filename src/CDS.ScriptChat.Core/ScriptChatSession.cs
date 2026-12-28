@@ -15,7 +15,7 @@ namespace CDS.ScriptChat.Core;
 /// <remarks>
 /// <para>
 /// A session is single-conversation and not safe for concurrent turns — overlapping calls to
-/// <see cref="SendAsync"/> throw rather than interleaving, because a turn's tool calls are
+/// <see cref="SendAsync(string, string, CancellationToken)"/> throw rather than interleaving, because a turn's tool calls are
 /// captured into per-turn state.
 /// </para>
 /// <para>
@@ -47,12 +47,21 @@ public sealed class ScriptChatSession
 
     /// <summary>
     /// Guards <see cref="_turns"/>, <see cref="_turnBaselines"/>, and <see cref="_untoldDecisions"/>.
-    /// <see cref="SendAsync"/> awaits the provider with <c>ConfigureAwait(false)</c>, so
+    /// <see cref="SendAsync(string, string, CancellationToken)"/> awaits the provider with <c>ConfigureAwait(false)</c>, so
     /// <see cref="AddTurn"/> can resume on a thread-pool thread while <see cref="SetEditDisposition"/>
     /// runs concurrently on the host's UI thread for an earlier, still-pending turn; without this,
     /// that's a genuine <see cref="List{T}"/> torn-read/corruption risk, not just a logical race.
     /// </summary>
     private readonly Lock _turnsLock = new();
+
+    /// <summary>How many images the conversation holds. Guarded by <see cref="_turnsLock"/>.</summary>
+    private int _imageCount;
+
+    /// <summary>How many bytes those images have. Guarded by <see cref="_turnsLock"/>.</summary>
+    private long _imageBytes;
+
+    /// <summary>How many times the conversation has been reset. Guarded by <see cref="_turnsLock"/>.</summary>
+    private int _resets;
 
     private readonly List<string> _symbolsLookedUp = [];
     private readonly IList<AITool> _tools;
@@ -74,7 +83,7 @@ public sealed class ScriptChatSession
     private ScriptPatchProposal? _capturedPatchProposal;
 
     /// <summary>
-    /// The script <see cref="SendAsync"/> was called with for the turn in flight, so
+    /// The script <see cref="SendAsync(string, string, CancellationToken)"/> was called with for the turn in flight, so
     /// <see cref="ProposeScriptPatch"/> can validate a hunk against what the model was actually
     /// shown, without needing the caller to thread it through as a tool argument.
     /// </summary>
@@ -185,13 +194,56 @@ public sealed class ScriptChatSession
     /// <exception cref="ArgumentException"><paramref name="userMessage"/> is empty or whitespace.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="currentScript"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">A turn is already in flight on this session.</exception>
+    public Task<AssistantTurnResult> SendAsync(
+        string userMessage,
+        string currentScript,
+        CancellationToken cancellationToken = default) =>
+        SendAsync(userMessage, currentScript, [], cancellationToken);
+
+    /// <summary>
+    /// Sends a user turn with images attached, and returns what the assistant produced.
+    /// </summary>
+    /// <param name="userMessage">What the user typed.</param>
+    /// <param name="currentScript">The live contents of the editor buffer.</param>
+    /// <param name="images">The images to send with the message. May be empty.</param>
+    /// <param name="cancellationToken">Cancels the turn.</param>
+    /// <returns>The assistant's prose, any proposed edit, and the symbols it looked up.</returns>
+    /// <remarks>
+    /// <para>
+    /// The images are sent to the provider again with every later message in this conversation,
+    /// because what has been sent cannot be changed (D38, D39). <see cref="Reset"/> stops that.
+    /// </para>
+    /// <para>
+    /// A message that fails or is cancelled is not part of what the model is sent later, so an
+    /// image that a provider refuses does not spoil the rest of the conversation. It stays in
+    /// <see cref="Turns"/>. The provider may still have received it.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="userMessage"/> is empty or whitespace, or the conversation cannot hold that
+    /// many images (<see cref="ScriptChatImageLimits"/>).
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="currentScript"/> or <paramref name="images"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">A turn is already in flight on this session.</exception>
     public async Task<AssistantTurnResult> SendAsync(
         string userMessage,
         string currentScript,
-        CancellationToken cancellationToken = default)
+        IReadOnlyList<ScriptChatImage> images,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userMessage);
         ArgumentNullException.ThrowIfNull(currentScript);
+        ArgumentNullException.ThrowIfNull(images);
+
+        // Copied, because the caller can change its list while the turn is in flight.
+        images = [.. images];
+
+        if (DescribeImageExcess(images) is { } excess)
+        {
+            throw new ArgumentException(excess, nameof(images));
+        }
 
         if (Interlocked.Exchange(ref _turnInFlight, 1) == 1)
         {
@@ -210,26 +262,33 @@ public sealed class ScriptChatSession
             _currentScript = currentScript;
             _symbolsLookedUp.Clear();
 
+            // Joins the history only once it has been answered. A message the provider refuses
+            // would otherwise be refused again with every message after it (D39).
+            var newMessages = new List<ChatMessage>();
             if (_history.Count == 0)
             {
-                _history.Add(new ChatMessage(ChatRole.System, BuildSystemPrompt()));
+                newMessages.Add(new ChatMessage(ChatRole.System, BuildSystemPrompt()));
             }
 
-            var userTurn = BuildUserTurn(userMessage, currentScript, TakeUntoldDecisions());
+            var decisions = GetUntoldDecisions(out var resets);
+            var userTurn = BuildUserTurn(userMessage, currentScript, DescribeDecisions(decisions));
 
-            _logger.TurnStarted(turnIndex, userMessage.Length, currentScript.Length, _history.Count);
+            _logger.TurnStarted(turnIndex, userMessage.Length, currentScript.Length, _history.Count + newMessages.Count);
+            if (images.Count > 0)
+            {
+                _logger.TurnImages(turnIndex, images.Count, TotalBytes(images));
+            }
 
-            _history.Add(new ChatMessage(ChatRole.User, userTurn));
-            AddTurn(new ChatTurn { Role = ChatTurnRole.User, Text = userMessage }, currentScript);
+            // Images first, which is where Claude reads them best.
+            newMessages.Add(new ChatMessage(
+                ChatRole.User,
+                [.. images.Select(image => new DataContent(image.Data, image.MediaType)), new TextContent(userTurn)]));
+            AddTurn(new ChatTurn { Role = ChatTurnRole.User, Text = userMessage, Attachments = images }, currentScript);
 
             var chatOptions = new ChatOptions { Tools = _tools };
             var response = await _chatClient
-                .GetResponseAsync(_history, chatOptions, cancellationToken)
+                .GetResponseAsync([.. _history, .. newMessages], chatOptions, cancellationToken)
                 .ConfigureAwait(false);
-
-            // Includes the assistant turn plus any tool call/result messages, so the next turn
-            // sees the same history the provider did.
-            _history.AddRange(response.Messages);
 
             var text = string.IsNullOrWhiteSpace(response.Text) ? null : response.Text.Trim();
             var proposal = _capturedProposal;
@@ -241,7 +300,11 @@ public sealed class ScriptChatSession
 
             var hasProposal = proposal is not null || patchProposal is not null;
 
-            AddTurn(
+            RecordReply(
+                resets,
+                [.. newMessages, .. response.Messages],
+                decisions,
+                images,
                 new ChatTurn
                 {
                     Role = ChatTurnRole.Assistant,
@@ -339,17 +402,22 @@ public sealed class ScriptChatSession
     /// Clears the conversation and the rendered transcript. Used when the provider or model
     /// changes mid-session (D10).
     /// </summary>
+    /// <remarks>
+    /// A turn in flight is not cancelled, but nothing of it is kept when its reply arrives.
+    /// </remarks>
     public void Reset()
     {
         _logger.SessionReset(_turns.Count, _history.Count);
 
-        _history.Clear();
-
         lock (_turnsLock)
         {
+            _resets++;
+            _history.Clear();
             _turns.Clear();
             _turnBaselines.Clear();
             _untoldDecisions.Clear();
+            _imageCount = 0;
+            _imageBytes = 0;
         }
 
         _symbolsLookedUp.Clear();
@@ -357,6 +425,25 @@ public sealed class ScriptChatSession
         _capturedPatchProposal = null;
         _currentScript = string.Empty;
     }
+
+    /// <summary>Works out whether this conversation can hold more images.</summary>
+    /// <param name="images">The images to add to those already sent.</param>
+    /// <returns>What to tell the user, or <see langword="null"/> when they fit.</returns>
+    internal string? DescribeImageExcess(IReadOnlyCollection<ScriptChatImage> images)
+    {
+        // A conversation already at its limit still takes messages that add no images.
+        if (images.Count == 0)
+        {
+            return null;
+        }
+
+        lock (_turnsLock)
+        {
+            return ScriptChatImageLimits.DescribeExcess(_imageCount + images.Count, _imageBytes + TotalBytes(images));
+        }
+    }
+
+    private static long TotalBytes(IEnumerable<ScriptChatImage> images) => images.Sum(image => (long)image.Data.Length);
 
     /// <summary>Appends a turn and the script it was sent against, keeping the two in step.</summary>
     private void AddTurn(ChatTurn turn, string baselineScript)
@@ -368,17 +455,64 @@ public sealed class ScriptChatSession
         }
     }
 
+    /// <summary>Gets the decisions the model has not been told about, leaving them untold.</summary>
+    /// <param name="resets">Which conversation they belong to, for <see cref="RecordReply"/>.</param>
+    private (int TurnIndex, EditDisposition Disposition)[] GetUntoldDecisions(out int resets)
+    {
+        lock (_turnsLock)
+        {
+            resets = _resets;
+            return [.. _untoldDecisions];
+        }
+    }
+
     /// <summary>
-    /// Describes the decisions the model has not been told about, and marks them as told.
+    /// Records that a message was answered: the model now knows these decisions and has these
+    /// images. A decision changed while it was in flight is still to be told. Records nothing if
+    /// the conversation has been reset since the message was sent.
     /// </summary>
+    /// <param name="resets">What <see cref="_resets"/> was when the message was sent.</param>
+    /// <param name="messages">
+    /// The message, its reply and any tool calls and results between them, so that the next turn
+    /// sees the same history the provider did.
+    /// </param>
+    /// <param name="decisions">The decisions told with the message.</param>
+    /// <param name="images">The images sent with the message.</param>
+    /// <param name="reply">The reply as the panel shows it.</param>
+    /// <param name="baselineScript">The script the message was sent with.</param>
+    private void RecordReply(
+        int resets,
+        IReadOnlyList<ChatMessage> messages,
+        (int TurnIndex, EditDisposition Disposition)[] decisions,
+        IReadOnlyList<ScriptChatImage> images,
+        ChatTurn reply,
+        string baselineScript)
+    {
+        lock (_turnsLock)
+        {
+            if (resets != _resets)
+            {
+                return;
+            }
+
+            _history.AddRange(messages);
+            _turns.Add(reply);
+            _turnBaselines.Add(baselineScript);
+            _untoldDecisions.RemoveAll(decisions.Contains);
+            _imageCount += images.Count;
+            _imageBytes += TotalBytes(images);
+        }
+    }
+
+    /// <summary>Puts decisions into words for the model.</summary>
     /// <returns>One line per decision, or an empty string when there are none.</returns>
-    private string TakeUntoldDecisions()
+    private string DescribeDecisions((int TurnIndex, EditDisposition Disposition)[] decisions)
     {
         var text = new StringBuilder();
 
         lock (_turnsLock)
         {
-            foreach (var (turnIndex, disposition) in _untoldDecisions)
+            foreach (var (turnIndex, disposition) in decisions)
             {
                 var outcome = disposition == EditDisposition.Accepted
                     ? "accepted the edit you proposed ({0}). It has been applied to the script."
@@ -387,8 +521,6 @@ public sealed class ScriptChatSession
                 text.Append("The user ")
                     .AppendLine(outcome.Replace("{0}", _turns[turnIndex].EditSummary, StringComparison.Ordinal));
             }
-
-            _untoldDecisions.Clear();
         }
 
         return text.Length == 0 ? string.Empty : text.AppendLine().ToString();
