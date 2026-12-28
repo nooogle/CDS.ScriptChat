@@ -114,12 +114,17 @@ jobs:
 
       - name: Push packages to NuGet.org
         run: |
-          foreach ($pkg in Get-ChildItem -Path ./artifacts -Filter "*.nupkg") {
+          # Core first, because the others need it. Each push is checked, because the step
+          # would otherwise report only the last one. Re-running skips what was published.
+          foreach ($id in 'Core', 'WinForms', 'Avalonia') {
+            $pkg = Get-Item "./artifacts/CDS.ScriptChat.$id.*.nupkg"
             dotnet nuget push $pkg.FullName --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-auth.outputs.NUGET_API_KEY }} --skip-duplicate
+            if ($LASTEXITCODE -ne 0) { throw "Publishing $($pkg.Name) failed." }
           }
 
       - name: Push symbol packages to NuGet.org
         run: |
           foreach ($pkg in Get-ChildItem -Path ./artifacts -Filter "*.snupkg") {
             dotnet nuget push $pkg.FullName --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-auth.outputs.NUGET_API_KEY }} --skip-duplicate
+            if ($LASTEXITCODE -ne 0) { throw "Publishing $($pkg.Name) failed." }
           }
