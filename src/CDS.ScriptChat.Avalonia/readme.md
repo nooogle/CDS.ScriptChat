@@ -46,8 +46,8 @@ ChatPanel.UseStoredKey("MyApp");    // settings window, and the key where it can
 trusts a saved key to the app that saved it, going by its code signature. Without
 a stable one, an updated app can be asked for permission to use the key, and
 `UseStoredKey` blocks until the user answers. If they refuse, the chat stays off
-until they enter the key again in the settings, which also stops the prompts. An
-app started as `dotnet MyApp.dll` shares its signature, and so its keys, with
+until they enter the key again in the settings. Opening the settings can ask once
+more, but the prompts stop once the new key is applied. An app started as `dotnet MyApp.dll` shares its signature, and so its keys, with
 everything else started that way.
 
 The provider and model are remembered on every platform. To keep the key for

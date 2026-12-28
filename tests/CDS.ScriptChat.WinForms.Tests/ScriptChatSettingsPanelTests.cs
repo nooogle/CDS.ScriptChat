@@ -76,6 +76,22 @@ public sealed class ScriptChatSettingsPanelTests
     }
 
     [TestMethod]
+    public void Dispose_WithAKeyShown_ClearsItButLeavesItStored()
+    {
+        var store = new InMemoryApiKeyStore();
+        store.Save(ScriptChatProvider.Claude, "sk-ant-stored");
+        var panel = new ScriptChatSettingsPanel { KeyStore = store };
+        var box = (TextBox)panel.Controls.Find("_apiKeyTextBox", searchAllChildren: true).Single();
+        box.Text.Should().Be("sk-ant-stored");
+
+        panel.Dispose();
+
+        box.Text.Should().BeEmpty();
+        panel.HasApiKey.Should().BeFalse();
+        store.Load(ScriptChatProvider.Claude).Should().Be("sk-ant-stored");
+    }
+
+    [TestMethod]
     public void Apply_WithNoApiKey_RaisesNothing()
     {
         using var panel = new ScriptChatSettingsPanel();

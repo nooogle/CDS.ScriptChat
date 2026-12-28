@@ -49,10 +49,15 @@ public sealed class NativeKeychainTests
     {
         using var app = new KeychainTestApp();
         string[] item = ["-s", $"{app.Name}.scriptchat", "-a", "Claude"];
-        RunSecurityTool(["add-generic-password", .. item, "-w", "dummy"]);
+        var store = KeychainApiKeyStore.ForApplication(app.Name);
+
+        // Fails here if the keychain is locked, because the tool, unlike this process, could ask.
+        store.Save(Provider, "a-key");
+        store.Clear(Provider);
+
         try
         {
-            var store = KeychainApiKeyStore.ForApplication(app.Name);
+            RunSecurityTool(["add-generic-password", .. item, "-w", "dummy"]);
 
             ((Action)(() => store.Load(Provider))).Should().Throw<UnauthorizedAccessException>();
             ((Action)(() => store.Save(Provider, "a-key"))).Should().Throw<UnauthorizedAccessException>();

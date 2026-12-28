@@ -118,8 +118,10 @@ public sealed class ScriptChatSettingsController : INotifyPropertyChanged, IDisp
             }
 
             ShowProvider(value, ScriptChatModels.DefaultForProvider(value));
-            LoadStoredKey();
+
+            // Cleared first, so that a failure to read the key is still showing afterwards.
             StatusText = string.Empty;
+            LoadStoredKey();
 
             _logger.ProviderSelectionChanged(value, ModelId.Trim(), HasApiKey);
 

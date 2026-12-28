@@ -93,15 +93,31 @@ public sealed class KeychainApiKeyStoreTests
     }
 
     [TestMethod]
-    public void Load_ItemIsNotText_SaysItCannotBeReadWithoutQuotingIt()
+    [DataRow(new byte[] { 0x73, 0x6B, 0xFF }, DisplayName = "not text")]
+    [DataRow(new byte[0], DisplayName = "empty")]
+    public void Load_ItemIsNotAKey_SaysItCannotBeReadWithoutQuotingIt(byte[] item)
     {
-        _keychain.Items[("My App.scriptchat", "Claude")] = [(byte)'s', (byte)'k', 0xFF];
+        _keychain.Items[("My App.scriptchat", "Claude")] = item;
 
         var thrown = ((Action)(() => CreateStore().Load(Provider))).Should().Throw<CryptographicException>().Which;
 
         thrown.InnerException.Should().BeNull("the decoder's exception holds some of the bytes");
         _logs.Entries.Should().ContainSingle().Which.EventId.Name.Should().Be("KeychainItemUnreadable");
         _keychain.Buffers.Should().OnlyContain(buffer => buffer.All(b => b == 0));
+    }
+
+    [TestMethod]
+    public void Save_KeyIsNotValidText_KeepsThePreviousOneAndQuotesNothing()
+    {
+        var store = CreateStore();
+        store.Save(Provider, "previous");
+
+        var thrown = ((Action)(() => store.Save(Provider, "sk-\uD83D-key"))).Should().Throw<ArgumentException>().Which;
+
+        thrown.Should().NotBeOfType<EncoderFallbackException>("it holds part of the key");
+        thrown.InnerException.Should().BeNull();
+        thrown.Message.Should().NotContainEquivalentOf("D83D");
+        store.Load(Provider).Should().Be("previous");
     }
 
     [TestMethod]
@@ -160,6 +176,9 @@ public sealed class KeychainApiKeyStoreTests
 
         controller.KeyStore = CreateStore();
         controller.StatusText.Should().Be("Could not read the stored key. Enter it again.");
+
+        controller.SelectedProvider = ScriptChatProvider.OpenAI;
+        controller.StatusText.Should().Be("Could not read the stored key. Enter it again.", "the empty box needs explaining for this provider too");
 
         controller.ApiKey = Key;
         controller.Apply();

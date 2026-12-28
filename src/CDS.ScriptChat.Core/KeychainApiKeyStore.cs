@@ -122,7 +122,7 @@ public sealed class KeychainApiKeyStore : IApiKeyStore
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
 
-        var secret = s_strictUtf8.GetBytes(apiKey);
+        var secret = Encode(apiKey);
         try
         {
             // Never updated in place. macOS lets another build of the app do that and reports
@@ -166,18 +166,36 @@ public sealed class KeychainApiKeyStore : IApiKeyStore
         return true;
     }
 
+    private static byte[] Encode(string apiKey)
+    {
+        try
+        {
+            return s_strictUtf8.GetBytes(apiKey);
+        }
+        catch (EncoderFallbackException)
+        {
+            // Not passed on, because it quotes the character.
+        }
+
+        throw new ArgumentException("The key is not valid text.", nameof(apiKey));
+    }
+
     private string Decode(byte[] secret, ScriptChatProvider provider)
     {
         try
         {
-            return s_strictUtf8.GetString(secret);
+            // An empty item is not the same as having no key, and must not look like it.
+            if (secret.Length > 0)
+            {
+                return s_strictUtf8.GetString(secret);
+            }
         }
         catch (DecoderFallbackException)
         {
             // Not passed on, because it holds some of the bytes.
-            _logger.KeychainItemUnreadable(provider, secret.Length);
         }
 
+        _logger.KeychainItemUnreadable(provider, secret.Length);
         throw new CryptographicException("The Keychain item is not a valid key.");
     }
 
