@@ -163,6 +163,9 @@ public partial class ScriptChatPanel : UserControl, IDisposable
     /// <summary>Gets or sets what asks the user for files, so that tests never open a dialogue.</summary>
     internal Func<Task<IReadOnlyList<IStorageItem>>> FilePicker { get; set; }
 
+    /// <summary>Gets or sets what looks for files on the clipboard, so that a test can make it fail.</summary>
+    internal Func<IClipboard, Task<IStorageItem[]?>> ClipboardFiles { get; set; } = clipboard => clipboard.TryGetFilesAsync();
+
     /// <summary>
     /// Builds a client and a fresh session with default options, and attaches it.
     /// </summary>
@@ -357,7 +360,7 @@ public partial class ScriptChatPanel : UserControl, IDisposable
             }
             else if (e.DataTransfer.TryGetBitmap() is { } bitmap)
             {
-                await AttachBitmapAsync(bitmap).ConfigureAwait(true);
+                await AttachBitmapAsync(() => Task.FromResult<Bitmap?>(bitmap)).ConfigureAwait(true);
             }
         }
         catch (Exception ex)
@@ -389,24 +392,30 @@ public partial class ScriptChatPanel : UserControl, IDisposable
 
         e.Handled = true;
 
+        IStorageItem[]? files = null;
+        var hasOnlyBitmap = false;
         try
         {
-            if (await clipboard.TryGetFilesAsync().ConfigureAwait(true) is { Length: > 0 } files)
-            {
-                await AttachFilesAsync(files).ConfigureAwait(true);
-                return;
-            }
-
-            if (string.IsNullOrEmpty(await clipboard.TryGetTextAsync().ConfigureAwait(true))
-                && await clipboard.TryGetBitmapAsync().ConfigureAwait(true) is { } bitmap)
-            {
-                await AttachBitmapAsync(bitmap).ConfigureAwait(true);
-                return;
-            }
+            files = await ClipboardFiles(clipboard).ConfigureAwait(true);
+            hasOnlyBitmap = files is not { Length: > 0 }
+                && string.IsNullOrEmpty(await clipboard.TryGetTextAsync().ConfigureAwait(true))
+                && (await clipboard.GetDataFormatsAsync().ConfigureAwait(true)).Contains(DataFormat.Bitmap);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await ReportAsync(ex).ConfigureAwait(true);
+            // Another app can have the clipboard locked. Nobody has asked for an image yet, so the
+            // text box gets its chance as if there were none.
+        }
+
+        if (files is { Length: > 0 })
+        {
+            await AttachFilesAsync(files).ConfigureAwait(true);
+            return;
+        }
+
+        if (hasOnlyBitmap)
+        {
+            await AttachBitmapAsync(() => clipboard.TryGetBitmapAsync()).ConfigureAwait(true);
             return;
         }
 
@@ -425,19 +434,15 @@ public partial class ScriptChatPanel : UserControl, IDisposable
         Controller.AttachImagesAsync(files.Select(file => (Func<Task<Stream>>)(() => AttachableFiles.OpenAsync(file))));
 
     /// <summary>Attaches a bitmap that has no file, such as a screenshot, as a PNG.</summary>
-    private async Task AttachBitmapAsync(Bitmap bitmap)
-    {
-        using (bitmap)
+    private Task AttachBitmapAsync(Func<Task<Bitmap?>> read) =>
+        Controller.AttachImageAsync(async () =>
         {
-            await Controller.AttachImageAsync(async () =>
-            {
-                var png = new MemoryStream();
-                await Task.Run(() => bitmap.Save(png, new PngBitmapEncoderOptions())).ConfigureAwait(true);
-                png.Position = 0;
-                return png;
-            }).ConfigureAwait(true);
-        }
-    }
+            using var bitmap = await read().ConfigureAwait(true) ?? throw new IOException("It is no longer there.");
+            var png = new MemoryStream();
+            await Task.Run(() => bitmap.Save(png, new PngBitmapEncoderOptions())).ConfigureAwait(true);
+            png.Position = 0;
+            return png;
+        });
 
     /// <summary>Has the controller report a failure as it would one of its own.</summary>
     private Task ReportAsync(Exception exception) =>

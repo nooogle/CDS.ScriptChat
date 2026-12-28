@@ -177,6 +177,35 @@ public sealed class ImageAttachmentTests
     });
 
     [TestMethod]
+    public Task ImageWithTooManyPixels_IsAttachedButNotDecoded() => Ui.RunAsync(async () =>
+    {
+        // Only the header says that it is huge.
+        using var harness = PanelHarness.WithReplies(1);
+        var huge = Pictures.Png(30, 20);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(huge.AsSpan(16), 30_000);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(huge.AsSpan(20), 30_000);
+
+        harness.Panel.Controller.AttachImage(new ScriptChatImage(huge, "image/png")).Should().BeTrue();
+
+        await Ui.WaitUntilAsync(() => harness.Panel.Shows("No preview"));
+        ImageThumbnail.CanDecode(harness.Panel.Controller.Attachments[0]).Should().BeFalse();
+        ImageThumbnail.CanDecode(Pictures.Image(30, 20)).Should().BeTrue();
+    });
+
+    [TestMethod]
+    public Task Paste_ClipboardCannotBeCheckedForImages_StillPastesText() => Ui.RunAsync(async () =>
+    {
+        using var harness = PanelHarness.WithReplies(1);
+        await harness.Window.Clipboard!.SetTextAsync("plain text");
+        harness.Panel.ClipboardFiles = _ => throw new TimeoutException("locked by another app");
+
+        Paste(harness);
+        await Ui.WaitUntilAsync(() => harness.Input.Text == "plain text");
+
+        harness.Status.Should().NotContain("image");
+    });
+
+    [TestMethod]
     public Task ManyLargeImages_StayInsideANarrowPanel() => Ui.RunAsync(async () =>
     {
         using var harness = PanelHarness.WithReplies(1);

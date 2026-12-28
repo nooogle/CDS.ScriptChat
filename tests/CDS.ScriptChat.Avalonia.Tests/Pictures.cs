@@ -11,7 +11,11 @@ namespace CDS.ScriptChat.Avalonia.Tests;
 /// <summary>Real pictures, which unlike Core's test images can be drawn.</summary>
 internal static class Pictures
 {
-    public static byte[] Png(int width, int height)
+    public static byte[] Png(int width, int height) => Encode(width, height, new PngBitmapEncoderOptions());
+
+    public static byte[] Jpeg(int width, int height) => Encode(width, height, new JpegBitmapEncoderOptions());
+
+    private static byte[] Encode(int width, int height, BitmapEncoderOptions options)
     {
         using var bitmap = new RenderTargetBitmap(new PixelSize(width, height));
         using (var context = bitmap.CreateDrawingContext())
@@ -20,7 +24,7 @@ internal static class Pictures
         }
 
         using var stream = new MemoryStream();
-        bitmap.Save(stream, new PngBitmapEncoderOptions());
+        bitmap.Save(stream, options);
         return stream.ToArray();
     }
 

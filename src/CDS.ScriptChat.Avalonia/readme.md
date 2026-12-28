@@ -58,7 +58,8 @@ The user can attach PNG, JPEG, GIF and WebP images with **Attach image…**, by
 pasting, or by dropping them on the panel. Each is shown above the input box,
 where it can be removed until the message is sent. A conversation holds up to 20
 images and 60 MB, with at most 7.5 MB each. Anything over is refused with the
-reason, never shrunk or left out quietly.
+reason, never shrunk or left out quietly. One of more than 64 megapixels
+is sent but shown as "No preview", to save memory.
 
 To offer the image your app is showing, set one callback. It adds an **Attach
 current image** button:
