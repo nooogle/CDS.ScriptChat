@@ -91,6 +91,30 @@ public sealed class ScriptChatSessionImageTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
+    public async Task Reset_WhileATurnIsInFlight_KeepsNothingOfIt(bool afterAnEarlierTurn)
+    {
+        var client = new FailingChatClient(null, [.. Enumerable.Repeat(FakeChatClient.Text("ok"), 3)]);
+        var session = new ScriptChatSession(client);
+        if (afterAnEarlierTurn)
+        {
+            await session.SendAsync("Earlier", Script);
+        }
+
+        client.BeforeReply = session.Reset;
+        var most = Enumerable.Repeat(TestImages.PngImage(), ScriptChatImageLimits.MaxImages).ToList();
+        await session.SendAsync("Secret", Script, most, CancellationToken.None);
+        client.BeforeReply = null;
+        session.Turns.Should().BeEmpty();
+
+        await session.SendAsync("Fresh", Script, most, CancellationToken.None);
+
+        client.Requests[^1].Select(m => m.Role).Should().Equal(ChatRole.System, ChatRole.User);
+        client.Requests[^1][^1].Text.Should().Contain("Fresh").And.NotContain("Secret");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
     public async Task SendAsync_AfterAFailedOrCancelledMessage_SendsNothingOfItAgain(bool cancelled)
     {
         Exception failure = cancelled ? new OperationCanceledException() : new HttpRequestException("refused");
@@ -147,6 +171,8 @@ public sealed class ScriptChatSessionImageTests
     {
         public Exception? FailNext { get; set; } = failNext;
 
+        public Action? BeforeReply { get; set; }
+
         public List<List<ChatMessage>> Requests { get; } = [];
 
         public override Task<ChatResponse> GetResponseAsync(
@@ -155,6 +181,7 @@ public sealed class ScriptChatSessionImageTests
             CancellationToken cancellationToken = default)
         {
             Requests.Add([.. messages]);
+            BeforeReply?.Invoke();
             if (FailNext is { } failure)
             {
                 FailNext = null;

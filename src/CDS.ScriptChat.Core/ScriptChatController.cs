@@ -61,6 +61,9 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     /// </summary>
     private IChatClient? _ownedChatClient;
 
+    /// <summary>How many calls are reading images that are to go with the next message.</summary>
+    private int _imageReads;
+
     /// <summary>Initialises a new instance of the <see cref="ScriptChatController"/> class.</summary>
     public ScriptChatController()
     {
@@ -417,6 +420,7 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
         ArgumentNullException.ThrowIfNull(open);
 
         ReadOnlyMemory<byte> data;
+        _imageReads++;
         try
         {
             using var stream = await open().ConfigureAwait(true);
@@ -428,6 +432,10 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
             _logger.ImageReadFailed(ex.GetType().Name, ex.HResult);
             StatusText = $"The image could not be read: {ex.Message}";
             return false;
+        }
+        finally
+        {
+            _imageReads--;
         }
 
         if (!ScriptChatImage.TryCreate(data, out var image, out var problem))
@@ -454,16 +462,25 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
         var refused = 0;
         var firstReason = string.Empty;
 
-        foreach (var open in sources)
+        // Held across all of them, so that a message cannot go with only the first few.
+        _imageReads++;
+        try
         {
-            if (await AttachImageAsync(open).ConfigureAwait(true))
+            foreach (var open in sources)
             {
-                added++;
+                if (await AttachImageAsync(open).ConfigureAwait(true))
+                {
+                    added++;
+                }
+                else if (refused++ == 0)
+                {
+                    firstReason = StatusText;
+                }
             }
-            else if (refused++ == 0)
-            {
-                firstReason = StatusText;
-            }
+        }
+        finally
+        {
+            _imageReads--;
         }
 
         if (refused > 0)
@@ -507,8 +524,9 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     public void RemoveAttachment(ScriptChatImage image) => _attachments.Remove(image);
 
     /// <summary>
-    /// Sends <see cref="InputText"/> and <see cref="Attachments"/> as the next turn. Does nothing when it is blank or
-    /// <see cref="CanSend"/> is <see langword="false"/>.
+    /// Sends <see cref="InputText"/> and <see cref="Attachments"/> as the next turn. Does nothing
+    /// when the text is blank, <see cref="CanSend"/> is <see langword="false"/>, or an image is
+    /// still being read.
     /// </summary>
     /// <param name="cancellationToken">Cancels the turn.</param>
     /// <returns>
@@ -517,9 +535,9 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     /// box only when a turn has just finished.
     /// </returns>
     /// <remarks>
-    /// Never throws for a failed turn: the failure is shown in the transcript, and the prompt is
-    /// put back unless the user has typed something else since. So are the images, unless the user
-    /// has typed or attached anything since, so that they never join a message they were not meant for.
+    /// Never throws for a failed turn: the failure is shown in the transcript, and the prompt and
+    /// its images are put back together. If the user has typed or attached anything since, neither
+    /// is, so that no image is ever beside a prompt it was not meant for.
     /// </remarks>
     public async Task<bool> SendAsync(CancellationToken cancellationToken = default)
     {
@@ -542,6 +560,14 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
                 StatusText = "Type a message to go with the image.";
             }
 
+            return false;
+        }
+
+        // Otherwise it would miss the message it was meant for, and go with the next one instead.
+        if (_imageReads > 0)
+        {
+            _logger.SendIgnored("an image is still being read");
+            StatusText = "An image is still being read. Send again in a moment.";
             return false;
         }
 
@@ -609,18 +635,15 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
             _transcript.Add(ChatTranscriptEntry.ForFailure($"That turn failed: {ProviderFailure.DescribeTurn(ex, images.Length > 0)}"));
             StatusText = "Last turn failed.";
 
-            // The input was cleared before the call; put the prompt back so a retry is one
-            // keypress, but never over anything the user has typed since.
-            if (InputText.Length == 0)
+            // The input was cleared before the call; put it all back so a retry is one keypress,
+            // but never mixed with anything the user has started since.
+            if (InputText.Length == 0 && _attachments.Count == 0)
             {
                 InputText = userMessage;
 
-                if (_attachments.Count == 0)
+                foreach (var image in images)
                 {
-                    foreach (var image in images)
-                    {
-                        _attachments.Add(image);
-                    }
+                    _attachments.Add(image);
                 }
             }
         }
@@ -750,6 +773,12 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     private void ShowReply(ScriptChatSession session, string script)
     {
         var turns = session.Turns;
+        if (turns.Count == 0)
+        {
+            // The host reset the conversation while the turn was in flight.
+            return;
+        }
+
         var reply = turns[^1];
 
         // Switching away and back can replay the conversation after the reply was recorded but

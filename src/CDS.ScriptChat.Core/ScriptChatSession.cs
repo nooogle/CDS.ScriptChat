@@ -60,6 +60,9 @@ public sealed class ScriptChatSession
     /// <summary>How many bytes those images have. Guarded by <see cref="_turnsLock"/>.</summary>
     private long _imageBytes;
 
+    /// <summary>How many times the conversation has been reset. Guarded by <see cref="_turnsLock"/>.</summary>
+    private int _resets;
+
     private readonly List<string> _symbolsLookedUp = [];
     private readonly IList<AITool> _tools;
 
@@ -267,7 +270,7 @@ public sealed class ScriptChatSession
                 newMessages.Add(new ChatMessage(ChatRole.System, BuildSystemPrompt()));
             }
 
-            var decisions = GetUntoldDecisions();
+            var decisions = GetUntoldDecisions(out var resets);
             var userTurn = BuildUserTurn(userMessage, currentScript, DescribeDecisions(decisions));
 
             _logger.TurnStarted(turnIndex, userMessage.Length, currentScript.Length, _history.Count + newMessages.Count);
@@ -287,12 +290,6 @@ public sealed class ScriptChatSession
                 .GetResponseAsync([.. _history, .. newMessages], chatOptions, cancellationToken)
                 .ConfigureAwait(false);
 
-            // Includes the assistant turn plus any tool call/result messages, so the next turn
-            // sees the same history the provider did.
-            _history.AddRange(newMessages);
-            _history.AddRange(response.Messages);
-            RecordAsTold(decisions, images);
-
             var text = string.IsNullOrWhiteSpace(response.Text) ? null : response.Text.Trim();
             var proposal = _capturedProposal;
 
@@ -303,7 +300,11 @@ public sealed class ScriptChatSession
 
             var hasProposal = proposal is not null || patchProposal is not null;
 
-            AddTurn(
+            RecordReply(
+                resets,
+                [.. newMessages, .. response.Messages],
+                decisions,
+                images,
                 new ChatTurn
                 {
                     Role = ChatTurnRole.Assistant,
@@ -401,14 +402,17 @@ public sealed class ScriptChatSession
     /// Clears the conversation and the rendered transcript. Used when the provider or model
     /// changes mid-session (D10).
     /// </summary>
+    /// <remarks>
+    /// A turn in flight is not cancelled, but nothing of it is kept when its reply arrives.
+    /// </remarks>
     public void Reset()
     {
         _logger.SessionReset(_turns.Count, _history.Count);
 
-        _history.Clear();
-
         lock (_turnsLock)
         {
+            _resets++;
+            _history.Clear();
             _turns.Clear();
             _turnBaselines.Clear();
             _untoldDecisions.Clear();
@@ -452,22 +456,48 @@ public sealed class ScriptChatSession
     }
 
     /// <summary>Gets the decisions the model has not been told about, leaving them untold.</summary>
-    private (int TurnIndex, EditDisposition Disposition)[] GetUntoldDecisions()
+    /// <param name="resets">Which conversation they belong to, for <see cref="RecordReply"/>.</param>
+    private (int TurnIndex, EditDisposition Disposition)[] GetUntoldDecisions(out int resets)
     {
         lock (_turnsLock)
         {
+            resets = _resets;
             return [.. _untoldDecisions];
         }
     }
 
     /// <summary>
     /// Records that a message was answered: the model now knows these decisions and has these
-    /// images. A decision changed while it was in flight is still to be told.
+    /// images. A decision changed while it was in flight is still to be told. Records nothing if
+    /// the conversation has been reset since the message was sent.
     /// </summary>
-    private void RecordAsTold((int TurnIndex, EditDisposition Disposition)[] decisions, IReadOnlyList<ScriptChatImage> images)
+    /// <param name="resets">What <see cref="_resets"/> was when the message was sent.</param>
+    /// <param name="messages">
+    /// The message, its reply and any tool calls and results between them, so that the next turn
+    /// sees the same history the provider did.
+    /// </param>
+    /// <param name="decisions">The decisions told with the message.</param>
+    /// <param name="images">The images sent with the message.</param>
+    /// <param name="reply">The reply as the panel shows it.</param>
+    /// <param name="baselineScript">The script the message was sent with.</param>
+    private void RecordReply(
+        int resets,
+        IReadOnlyList<ChatMessage> messages,
+        (int TurnIndex, EditDisposition Disposition)[] decisions,
+        IReadOnlyList<ScriptChatImage> images,
+        ChatTurn reply,
+        string baselineScript)
     {
         lock (_turnsLock)
         {
+            if (resets != _resets)
+            {
+                return;
+            }
+
+            _history.AddRange(messages);
+            _turns.Add(reply);
+            _turnBaselines.Add(baselineScript);
             _untoldDecisions.RemoveAll(decisions.Contains);
             _imageCount += images.Count;
             _imageBytes += TotalBytes(images);

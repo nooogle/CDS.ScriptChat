@@ -153,6 +153,60 @@ public sealed class ScriptChatControllerImageTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task Send_WhileAnImageIsStillBeingRead_WaitsForIt(bool secondOfTwo)
+    {
+        var client = new FakeChatClient(FakeChatClient.Text("ok"));
+        using var controller = CreateController(client);
+        var slow = new TaskCompletionSource<Stream>();
+        Func<Task<Stream>>[] sources = secondOfTwo ? [() => Open(TestImages.Png()), () => slow.Task] : [() => slow.Task];
+        var attaching = controller.AttachImagesAsync(sources);
+        controller.InputText = "What is this?";
+
+        (await controller.SendAsync()).Should().BeFalse();
+
+        controller.StatusText.Should().Be("An image is still being read. Send again in a moment.");
+        controller.InputText.Should().Be("What is this?");
+        client.ReceivedRequests.Should().BeEmpty();
+
+        slow.SetResult(new MemoryStream(TestImages.Png()));
+        await attaching;
+        controller.StatusText.Should().Be("Ready.");
+        (await controller.SendAsync()).Should().BeTrue();
+        client.ReceivedRequests.Single()[^1].Contents.OfType<DataContent>().Should().HaveCount(sources.Length);
+    }
+
+    [TestMethod]
+    public async Task Send_AfterAnImageCouldNotBeRead_IsNotHeldUp()
+    {
+        using var controller = CreateController(new FakeChatClient(FakeChatClient.Text("ok")));
+        await controller.AttachImageAsync(() => throw new IOException("locked"));
+        controller.InputText = "Never mind";
+
+        (await controller.SendAsync()).Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task Send_ConversationResetByTheHostMeanwhile_DoesNotFail()
+    {
+        var client = new HeldChatClient();
+        var session = new ScriptChatSession(client);
+        using var controller = new ScriptChatController { ScriptTextProvider = () => string.Empty };
+        controller.AttachSession(session);
+        controller.InputText = "Hello";
+        var sending = controller.SendAsync();
+
+        session.Reset();
+        client.Release(FakeChatClient.Text("late"));
+        await sending;
+
+        controller.CanSend.Should().BeTrue();
+        controller.StatusText.Should().Be("Ready.");
+        controller.Transcript.Should().NotContain(entry => entry.Turn.Text!.Contains("failed"));
+    }
+
+    [TestMethod]
     public void AttachHostImage_AttachesWhatTheHostOffers()
     {
         using var controller = CreateController(new FakeChatClient());
@@ -216,7 +270,7 @@ public sealed class ScriptChatControllerImageTests
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
-    public async Task Send_FailsAfterTheUserStartedSomethingElse_DoesNotAddTheOldImages(bool typed)
+    public async Task Send_FailsAfterTheUserStartedSomethingElse_PutsNeitherThePromptNorItsImagesBack(bool typed)
     {
         using var controller = CreateController(new ThrowingChatClient(HttpStatusCode.BadRequest));
         var newer = TestImages.PngImage();
@@ -239,6 +293,7 @@ public sealed class ScriptChatControllerImageTests
         await controller.SendAsync();
 
         controller.Attachments.Should().Equal(typed ? [] : [newer]);
+        controller.InputText.Should().Be(typed ? "something else" : "");
     }
 
     [TestMethod]
