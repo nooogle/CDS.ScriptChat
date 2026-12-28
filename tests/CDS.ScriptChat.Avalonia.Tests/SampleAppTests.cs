@@ -108,6 +108,8 @@ public sealed class SampleAppTests
 
         var sent = client.ReceivedRequests.Single()[^1].Contents.OfType<DataContent>().Should().ContainSingle().Which;
         sent.MediaType.Should().Be("image/png");
+        client.ReceivedRequests.Single()[^1].Contents.OfType<TextContent>().First().Text
+            .Should().Contain("The parts on the fixture");
         using var picture = new Bitmap(new MemoryStream(sent.Data.ToArray()));
         picture.PixelSize.Width.Should().BeGreaterThan(400);
         window.Close();

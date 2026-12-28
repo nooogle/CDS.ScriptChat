@@ -66,8 +66,14 @@ current image** button:
 
 ```csharp
 ChatPanel.HostImageProvider = () =>
-    camera.LastFrameAsPng() is { } png ? new ScriptChatImage(png, "image/png") : null;
+    camera.LastFrameAsPng() is { } png
+        ? new ScriptChatImage(png, "image/png") { Description = "Camera 1, 4096 x 3072, 16-bit grey, shown here at quarter size and 8-bit" }
+        : null;
 ```
+
+`Description` is optional, and is sent to the model with the image. **Use it if you
+shrink or convert the image**, or the model will work out kernel sizes, areas and
+thresholds from the copy. The user sees it below the image.
 
 It is called on the UI thread, and only when the user presses the button.
 

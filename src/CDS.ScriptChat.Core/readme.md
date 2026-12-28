@@ -13,7 +13,9 @@ What it gives you:
 - `ScriptChatImage` — a PNG, JPEG, GIF or WebP image to send with a message:
   `session.SendAsync(message, script, [image], cancellationToken)`. A
   conversation holds up to 20 images and 60 MB, with at most 7.5 MB each.
-  Anything over is refused, never shrunk.
+  Anything over is refused, never shrunk. If you shrink or convert an image
+  yourself, give the original size and pixel type in its `Description`, which is
+  sent to the model with it.
 - `ScriptEditProposal` / `ScriptDiff` — a full-script rewrite, surfaced as a
   diff for the host to accept or reject.
 - `ScriptEditHunk` / `ScriptPatchApplier` — a targeted find/replace patch: one
