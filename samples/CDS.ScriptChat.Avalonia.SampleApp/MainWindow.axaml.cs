@@ -92,7 +92,10 @@ public partial class MainWindow : Window
             write: script => _scriptEditor.Script = script,
             api: typeof(ScriptGlobals));
 
-        _chatPanel.HostImageProvider = () => new ScriptChatImage(_fixtureView.ToPng(), "image/png");
+        _chatPanel.HostImageProvider = () => new ScriptChatImage(_fixtureView.ToPng(), "image/png")
+        {
+            Description = "The parts on the fixture, as this app draws them. It is a diagram and not a photo.",
+        };
 
         _chatPanel.UseStoredKey(applicationName);
     }

@@ -39,6 +39,24 @@ public sealed class ScriptChatSessionImageTests
     }
 
     [TestMethod]
+    public async Task SendAsync_DescribedImage_PutsTheDescriptionJustBeforeThatImage()
+    {
+        var client = new FakeChatClient(FakeChatClient.Text("A part."));
+        var session = new ScriptChatSession(client);
+        var described = new ScriptChatImage(TestImages.Jpeg(), "image/jpeg") { Description = "Slot 1, 4096 x 3072, at quarter size" };
+
+        await session.SendAsync("What is this?", Script, [TestImages.PngImage(), described], CancellationToken.None);
+
+        var contents = client.ReceivedRequests.Single()[^1].Contents;
+        contents.Should().HaveCount(4);
+        contents[0].Should().BeOfType<DataContent>("an image without a description has nothing before it");
+        contents[1].Should().BeOfType<TextContent>()
+            .Which.Text.Should().Be("The application says this about the next image: Slot 1, 4096 x 3072, at quarter size");
+        contents[2].Should().BeOfType<DataContent>().Which.MediaType.Should().Be("image/jpeg");
+        contents[3].Should().BeOfType<TextContent>().Which.Text.Should().EndWith("What is this?");
+    }
+
+    [TestMethod]
     public async Task SendAsync_WithoutImages_SendsTextAlone()
     {
         var client = new FakeChatClient(FakeChatClient.Text("ok"));
@@ -153,7 +171,7 @@ public sealed class ScriptChatSessionImageTests
     public async Task SendAsync_WithImagesAndTraceAllowed_LogsOnlyCountAndBytes()
     {
         using var logs = new CapturingLoggerProvider();
-        var image = TestImages.PngImage(1234);
+        var image = new ScriptChatImage(TestImages.Png(1234), "image/png") { Description = "Secret slot" };
         var session = new ScriptChatSession(
             new FakeChatClient(FakeChatClient.Text("ok")),
             new ScriptChatSessionOptions { LoggerFactory = logs });
@@ -163,7 +181,7 @@ public sealed class ScriptChatSessionImageTests
         logs.Entries.Single(e => e.EventId.Name == "TurnImages").Message
             .Should().Contain("Images=1").And.Contain("ImageBytes=1234");
         var base64 = Convert.ToBase64String(image.Data.Span)[..12];
-        logs.Entries.Should().NotContain(e => e.ToString().Contains(base64));
+        logs.Entries.Should().NotContain(e => e.ToString().Contains(base64) || e.ToString().Contains("Secret slot"));
     }
 
     /// <summary>Fails one call when told to, and otherwise answers as <see cref="FakeChatClient"/> does.</summary>

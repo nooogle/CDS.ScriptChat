@@ -67,6 +67,26 @@ public sealed class ScriptChatImage
     /// <summary>Gets the media type, such as <c>image/png</c>.</summary>
     public string MediaType { get; }
 
+    /// <summary>
+    /// Gets what the host tells the model about the image, or <see langword="null"/> for nothing.
+    /// Trimmed, and <see langword="null"/> when blank.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Say what the pixels cannot show, above all the original size and pixel type of an image that
+    /// was shrunk or converted. Otherwise the model works out sizes and thresholds from the copy.
+    /// </para>
+    /// <para>
+    /// It is sent to the provider just before the image, and again with every later message. The user
+    /// sees it beside the image. It is content, so it is never logged (D17).
+    /// </para>
+    /// </remarks>
+    public string? Description
+    {
+        get;
+        init => field = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
     /// <summary>Makes an image from bytes whose type is not known, such as a file's.</summary>
     /// <param name="data">The encoded image.</param>
     /// <param name="image">The image, when the bytes are one that can be sent.</param>

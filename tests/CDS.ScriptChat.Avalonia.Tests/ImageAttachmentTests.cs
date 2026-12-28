@@ -45,6 +45,23 @@ public sealed class ImageAttachmentTests
     });
 
     [TestMethod]
+    public Task DescribedImage_ShowsWhatTheModelIsTold_BeforeAndAfterSending() => Ui.RunAsync(async () =>
+    {
+        using var harness = PanelHarness.WithReplies(1);
+        harness.Panel.HostImageProvider = () =>
+            new ScriptChatImage(Pictures.Png(30, 20), "image/png") { Description = "Slot 1, at half size" };
+        Ui.Settle();
+
+        harness.Window.Click(harness.Panel.Find<Button>("_attachHostImageButton"));
+        Ui.Settle();
+        harness.Panel.Shows("Slot 1, at half size").Should().BeTrue("the user sees everything that will be sent");
+
+        await harness.AskAsync("What is this?");
+
+        harness.Entries[0].Shows("Slot 1, at half size").Should().BeTrue();
+    });
+
+    [TestMethod]
     public Task RemoveButton_TakesOutItsOwnImage() => Ui.RunAsync(async () =>
     {
         using var harness = PanelHarness.WithReplies(1);

@@ -64,7 +64,14 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="core:ScriptChatImage">
               <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,8,6">
-                <local:ImageThumbnail MaxWidth="120" MaxHeight="64" />
+                <StackPanel MaxWidth="120" Spacing="2">
+                  <local:ImageThumbnail MaxHeight="64" />
+                  <TextBlock Text="{Binding Description}"
+                             IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}"
+                             FontSize="11"
+                             Opacity="0.75"
+                             TextWrapping="Wrap" />
+                </StackPanel>
                 <Button x:Name="_removeButton"
                         Content="✕"
                         Padding="5,2"

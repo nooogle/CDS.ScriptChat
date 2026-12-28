@@ -78,8 +78,17 @@ public sealed class ScriptChatImageTests
     }
 
     [TestMethod]
+    [DataRow(null, null)]
+    [DataRow("  ", null)]
+    [DataRow(" Slot 1, at half size\n", "Slot 1, at half size")]
+    public void Description_IsTrimmed_AndNullWhenBlank(string? given, string? expected)
+    {
+        new ScriptChatImage(TestImages.Png(), "image/png") { Description = given }.Description.Should().Be(expected);
+    }
+
+    [TestMethod]
     public void ToString_GivesOnlyTheTypeName()
     {
-        TestImages.PngImage().ToString().Should().Be(typeof(ScriptChatImage).FullName);
+        new ScriptChatImage(TestImages.Png(), "image/png") { Description = "Secret" }.ToString().Should().Be(typeof(ScriptChatImage).FullName);
     }
 }

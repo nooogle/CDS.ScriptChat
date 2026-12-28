@@ -314,7 +314,8 @@ Tell your users this. Everything below goes to the provider they chose, under
 their own API key and account, and to nobody else.
 
 - **Every message sends the whole conversation again**: the script as it stood at
-  each message, every prompt and reply, and every attached image. An image is
+  each message, every prompt and reply, and every attached image, with the
+  app's description of it if there is one. An image is
   sent again until the user starts a new conversation, or changes provider or
   model.
 - **An image is sent as the whole file.** Photos can hold the place and time they
@@ -365,7 +366,7 @@ last round of API fixes.
 | Gemini, local/self-hosted models | No base-URL override yet. Local models are the most-wanted of these — see [#38](https://github.com/nooogle/CDS.ScriptChat/issues/38). |
 | Streaming responses | A turn arrives complete, not token by token. |
 | Per-hunk accept/reject | A patch is accepted or rejected whole. |
-| Attaching images in WinForms | The Avalonia panel has it, and Core has it for a UI of your own. The WinForms panels wait until a host asks. |
+| Attaching images in WinForms | The Avalonia panel has it, and Core has it for a UI of your own. The WinForms panels are next (D40). |
 | Image generation | Planned ([design doc](cds.scriptchat.design.md), milestone 7). |
 | Saving the key on Linux | It is kept in memory, unless the host supplies its own store. |
 

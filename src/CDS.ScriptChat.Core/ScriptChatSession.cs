@@ -282,7 +282,7 @@ public sealed class ScriptChatSession
             // Images first, which is where Claude reads them best.
             newMessages.Add(new ChatMessage(
                 ChatRole.User,
-                [.. images.Select(image => new DataContent(image.Data, image.MediaType)), new TextContent(userTurn)]));
+                [.. images.SelectMany(BuildImageContents), new TextContent(userTurn)]));
             AddTurn(new ChatTurn { Role = ChatTurnRole.User, Text = userMessage, Attachments = images }, currentScript);
 
             var chatOptions = new ChatOptions { Tools = _tools };
@@ -578,6 +578,17 @@ public sealed class ScriptChatSession
         _logger.SystemPromptBuilt(result.Length, hasOrientation);
 
         return result;
+    }
+
+    /// <summary>Builds what is sent for an image: its description, if it has one, and then the image.</summary>
+    private static IEnumerable<AIContent> BuildImageContents(ScriptChatImage image)
+    {
+        if (image.Description is { } description)
+        {
+            yield return new TextContent($"The application says this about the next image: {description}");
+        }
+
+        yield return new DataContent(image.Data, image.MediaType);
     }
 
     private static string BuildUserTurn(string userMessage, string currentScript, string decisions)

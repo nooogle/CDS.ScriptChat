@@ -92,6 +92,28 @@ public sealed class ImageWireFormatTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task DescribedImage_IsSentAfterItsDescription_AndRepeatedUnchanged(bool claude)
+    {
+        var reply = claude ? ClaudeReply : OpenAIReply;
+        var handler = new RecordingHttpMessageHandler(reply, reply);
+        var session = new ScriptChatSession(claude ? ClaudeClient(handler) : OpenAIClient(handler));
+        var image = new ScriptChatImage(TestImages.Png(), "image/png") { Description = "Slot 1" };
+
+        await session.SendAsync("What is this?", "var x = 1;", [image], CancellationToken.None);
+        await session.SendAsync("And now?", "var x = 1;");
+
+        var first = Messages(handler.RequestBodies[0]);
+        using var message = JsonDocument.Parse(first[^1]);
+        var content = message.RootElement.GetProperty("content");
+        content.EnumerateArray().Select(part => part.GetProperty("type").GetString())
+            .Should().Equal("text", claude ? "image" : "image_url", "text");
+        content[0].GetProperty("text").GetString().Should().EndWith("Slot 1");
+        Messages(handler.RequestBodies[1]).Take(first.Count).Should().Equal(first, "what has been sent is never changed (D38)");
+    }
+
+    [TestMethod]
     public async Task Claude_AsksForPromptCaching_SoThatARepeatedImageCostsLess()
     {
         var handler = new RecordingHttpMessageHandler(ClaudeReply);
