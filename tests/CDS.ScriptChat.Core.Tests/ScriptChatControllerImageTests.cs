@@ -141,6 +141,18 @@ public sealed class ScriptChatControllerImageTests
     }
 
     [TestMethod]
+    public async Task AttachImagesAsync_OneRefusedBeforeOneAdded_StillSaysWhy()
+    {
+        using var controller = CreateController(new FakeChatClient());
+
+        var added = await controller.AttachImagesAsync([() => Open(TestImages.Bmp()), () => Open(TestImages.Png())]);
+
+        added.Should().Be(1);
+        controller.Attachments.Should().ContainSingle();
+        controller.StatusText.Should().StartWith("Not attached: 1 of 2.").And.Contain("PNG, JPEG, GIF and WebP");
+    }
+
+    [TestMethod]
     public void AttachHostImage_AttachesWhatTheHostOffers()
     {
         using var controller = CreateController(new FakeChatClient());

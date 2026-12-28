@@ -1,7 +1,5 @@
 using System.Text.Json;
 
-using Anthropic;
-
 using AwesomeAssertions;
 
 using Microsoft.Extensions.AI;
@@ -9,11 +7,9 @@ using Microsoft.Extensions.AI;
 namespace CDS.ScriptChat.Core.Tests;
 
 /// <summary>
-/// Exercises the real Anthropic SDK's request/response wire format — the same construction
-/// pattern <c>ScriptChatClientFactory.CreateClaudeClient</c> uses internally
-/// (<c>new AnthropicClient { ApiKey = ... }.AsIChatClient(modelId, maxOutputTokens)</c>) — against
-/// a fake transport, so the request shape and response parsing are proven without a real network
-/// call or API key.
+/// Exercises the real Anthropic SDK's request/response wire format, through the client that
+/// <c>ScriptChatClientFactory.CreateClaudeClient</c> makes, against a fake transport, so the
+/// request shape and response parsing are proven without a real network call or API key.
 /// </summary>
 /// <remarks>
 /// The Claude counterpart of <see cref="OpenAIWireFormatTests"/>. The fixtures follow the

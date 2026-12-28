@@ -440,6 +440,41 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>
+    /// Reads several images and adds those it can. If any cannot be added, the status line still
+    /// says so and why when the others have been.
+    /// </summary>
+    /// <param name="sources">What opens each image, as for <see cref="AttachImageAsync"/>.</param>
+    /// <returns>How many were added.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="sources"/> is <see langword="null"/>.</exception>
+    public async Task<int> AttachImagesAsync(IEnumerable<Func<Task<Stream>>> sources)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+
+        var added = 0;
+        var refused = 0;
+        var firstReason = string.Empty;
+
+        foreach (var open in sources)
+        {
+            if (await AttachImageAsync(open).ConfigureAwait(true))
+            {
+                added++;
+            }
+            else if (refused++ == 0)
+            {
+                firstReason = StatusText;
+            }
+        }
+
+        if (refused > 0)
+        {
+            StatusText = added + refused == 1 ? firstReason : $"Not attached: {refused} of {added + refused}. {firstReason}";
+        }
+
+        return added;
+    }
+
+    /// <summary>
     /// Adds the image from <see cref="HostImageProvider"/> to go with the next message. If there is
     /// none, says so on the status line.
     /// </summary>
