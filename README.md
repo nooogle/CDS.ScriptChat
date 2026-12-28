@@ -8,8 +8,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
 
-**TL;DR:** A drop-in WinForms `UserControl` that lets a user chat with an LLM
-about a C# script they're editing. The assistant answers questions and proposes
+**TL;DR:** A drop-in control for WinForms and, from 2.0, Avalonia on Windows and
+macOS, that lets a user chat with an LLM about a C# script they're editing. The assistant answers questions and proposes
 edits; edits always show up as a reviewable diff and never touch the buffer
 until the user clicks Accept. **Two calls to adopt it** — point it at your
 script and name the type your scripts are written against, and it answers
@@ -30,7 +30,7 @@ a button for you — see [Quick start](#quick-start).*
 
 ## Why
 
-Any WinForms app with a script or code editing surface eventually gets the
+Any desktop app with a script or code editing surface eventually gets the
 same request: "let the user ask an AI about this." Building that well is more
 work than it looks — prompt design, tool-call plumbing, rendering a diff
 safely, an accept/reject flow that can't silently corrupt the buffer, BYOK
@@ -92,11 +92,12 @@ clean checkout.
 ## Install
 
 ```
-dotnet add package CDS.ScriptChat.WinForms
+dotnet add package CDS.ScriptChat.WinForms     # Windows
+dotnet add package CDS.ScriptChat.Avalonia     # Windows and macOS, from 2.0
 ```
 
-`CDS.ScriptChat.Core` comes with it — you don't reference it separately unless
-you're building a non-WinForms host. Targets **.NET 10** (`net10.0-windows`).
+`CDS.ScriptChat.Core` comes with either — you don't reference it separately unless
+you're building a UI of your own. Targets **.NET 10**.
 
 You also need one line in your `.csproj`, and it is the single easiest thing to
 get wrong:
@@ -142,10 +143,16 @@ public sealed class ScriptGlobals
 `Log(string message)`, `Parts`, `PassCount`, `FailCount`. **You register none
 of it.** No attributes, no catalogue, no tool schema.
 
-### 2. Drop the panel on a form and wire it up
+### 2. Add the panel and wire it up
 
-`ScriptChatHostPanel` is a standard `UserControl`, so it goes on in the WinForms
-Designer like anything else. Then:
+In WinForms, `ScriptChatHostPanel` is a standard `UserControl`, so it goes on in
+the Designer like anything else. In Avalonia, it is one element:
+
+```xml
+<chat:ScriptChatHostPanel x:Name="_chatPanel" xmlns:chat="using:CDS.ScriptChat.Avalonia" />
+```
+
+The code is the same for both:
 
 ```csharp
 // 1. Point it at your script, and name the type from step 1.
@@ -158,7 +165,8 @@ _chatPanel.AddScript(
 
 // 2. Hand it the whole API-key story: load on startup, settings dialogue,
 //    and remembering the provider and model the user chose. BYOK — the key is
-//    encrypted under the current Windows account and never logged or cached.
+//    encrypted under the current Windows account, or in the macOS Keychain, and
+//    never logged or cached.
 _chatPanel.UseStoredKey("MyApp");
 ```
 
@@ -249,7 +257,7 @@ but would rather not write the adapter.
    │
 ┌──▼─────────────────────────┐
 │  CDS.ScriptChat.WinForms   │  ScriptChatHostPanel (AddScript, UseStoredKey)
-│                            │  ScriptChatPanel (transcript, diff/accept UI)
+│  or CDS.ScriptChat.Avalonia│  ScriptChatPanel (transcript, diff/accept UI)
 │                            │  ScriptChatSettingsPanel (BYOK onboarding)
 └──┬─────────────────────────┘
    │
