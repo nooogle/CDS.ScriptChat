@@ -23,6 +23,7 @@
 	<ItemGroup>
 		<!-- The invented API, the seeded conversations and the CSV log are the WinForms test host's. -->
 		<Compile Include="..\CDS.ScriptChat.TestHost\Kestrel*.cs" Link="Shared\%(Filename)%(Extension)" />
+		<Compile Include="..\CDS.ScriptChat.TestHost\ProviderChoiceFile.cs" Link="Shared\ProviderChoiceFile.cs" />
 		<Compile Include="..\CDS.ScriptChat.TestHost\Demo\*.cs" Link="Shared\Demo\%(Filename)%(Extension)" />
 		<Compile Include="..\CDS.ScriptChat.TestHost\Logging\*.cs" Link="Shared\Logging\%(Filename)%(Extension)" />
 

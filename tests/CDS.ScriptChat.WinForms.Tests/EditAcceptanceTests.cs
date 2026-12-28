@@ -33,6 +33,8 @@ public sealed class EditAcceptanceTests
         using var harness = await ProposingPanelHarness.CreateAsync();
 
         harness.Session.Turns[^1].Disposition.Should().Be(EditDisposition.PendingReview);
+        harness.Panel.Controls.Find("_statusLabel", searchAllChildren: true).Single().Text
+            .Should().Be("Accept or reject the edit to continue.");
     }
 
     [TestMethod]

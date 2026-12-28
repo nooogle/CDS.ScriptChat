@@ -189,6 +189,56 @@ public sealed class ScriptChatHostControllerTests
     }
 
     [TestMethod]
+    public void UseStoredKey_StoreThrowsAnythingElse_SaysSoAndLogsOnlyItsTypeAndCode()
+    {
+        using var logs = new CapturingLoggerProvider();
+        using var host = CreateHost();
+        host.LoggerFactory = logs;
+        host.SetTargets(MakeTarget("A"));
+        var store = new FakeApiKeyStore { LoadThrows = new NotSupportedException("sk-zebra") };
+
+        host.UseStoredKey(store, () => null, _ => { });
+
+        host.Chat.StatusText.Should().StartWith("The stored API key could not be read.");
+        host.ApiKeyStore.Should().BeSameAs(store);
+        host.CurrentPreference.Should().NotBeNull("the settings open on it");
+        logs.Entries.Single(e => e.EventId.Name == "ApiKeyStoreFailed").Message.Should().Contain("ErrorType=NotSupportedException");
+        logs.Entries.Should().NotContain(e => e.ToString().Contains("zebra"));
+    }
+
+    [TestMethod]
+    public void UseStoredKey_TheChoiceCannotBeLoaded_StartsOnClaude()
+    {
+        using var logs = new CapturingLoggerProvider();
+        using var host = CreateHost();
+        host.LoggerFactory = logs;
+        host.SetTargets(MakeTarget("A"));
+
+        host.UseStoredKey(
+            new FakeApiKeyStore { [ScriptChatProvider.Claude] = "a-key" },
+            () => throw new InvalidOperationException("zebra"),
+            _ => { });
+
+        host.Chat.StatusText.Should().StartWith("Ready · Claude · ");
+        logs.Entries.Single(e => e.EventId.Name == "PreferenceNotLoaded").Message.Should().Contain("ErrorType=InvalidOperationException");
+        logs.Entries.Should().NotContain(e => e.ToString().Contains("zebra"));
+    }
+
+    [TestMethod]
+    public void UseStoredKey_RememberedProviderIsNotKnown_StartsOnClaude()
+    {
+        using var host = CreateHost();
+        host.SetTargets(MakeTarget("A"));
+
+        host.UseStoredKey(
+            new FakeApiKeyStore { [ScriptChatProvider.Claude] = "a-key" },
+            () => new ScriptChatProviderPreference((ScriptChatProvider)99, null),
+            _ => { });
+
+        host.Chat.StatusText.Should().StartWith("Ready · Claude · ");
+    }
+
+    [TestMethod]
     public void ApplyConfiguration_RemembersTheProviderAndModelThenConfigures()
     {
         ScriptChatProviderPreference? saved = null;

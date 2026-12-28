@@ -19,10 +19,13 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<!-- Demonstrates the file half of D12: the panel finds this beside the executable. -->
-		<Content Include="scriptchat.context.md">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</Content>
+		<!-- Demonstrates the file half of D12. In a folder of its own because the tests reference
+		     this host and the sample app, which has a file of the same name. -->
+		<Content Include="scriptchat.context.md" Link="kestrel\scriptchat.context.md" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="CDS.ScriptChat.WinForms.Tests" />
 	</ItemGroup>
 
 </Project>

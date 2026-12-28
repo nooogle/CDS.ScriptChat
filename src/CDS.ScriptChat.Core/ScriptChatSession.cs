@@ -510,7 +510,7 @@ public sealed class ScriptChatSession
         CancellationToken cancellationToken = default)
     {
         _symbolsLookedUp.Add(containingType is null ? symbolName : $"{containingType}.{symbolName}");
-        _logger.SymbolLookupRequested(symbolName, containingType);
+        _logger.SymbolLookupRequested(symbolName.Length, containingType is not null);
 
         // A provider that throws is logged by the function-invocation client, so there is no
         // try/catch here — only the timing of a successful lookup needs measuring.
@@ -521,18 +521,14 @@ public sealed class ScriptChatSession
 
         if (result is null)
         {
-            _logger.SymbolLookupNotFound(stopwatch.ElapsedMilliseconds, symbolName);
+            _logger.SymbolLookupNotFound(stopwatch.ElapsedMilliseconds);
 
             return new LookupSymbolResponse(
                 Found: false,
                 Message: "No such symbol is reachable from this script's usings and referenced assemblies.");
         }
 
-        _logger.SymbolLookupResolved(
-            stopwatch.ElapsedMilliseconds,
-            symbolName,
-            result.Namespace,
-            result.Overloads.Count);
+        _logger.SymbolLookupResolved(stopwatch.ElapsedMilliseconds, result.Overloads.Count);
 
         return new LookupSymbolResponse(
             Found: true,

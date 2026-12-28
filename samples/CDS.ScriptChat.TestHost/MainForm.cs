@@ -30,6 +30,7 @@ public partial class MainForm : Form
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger _logger;
     private readonly string? _logFilePath;
+    private readonly ProviderChoiceFile? _choice;
 
     /// <summary>
     /// Initialises a new instance of the <see cref="MainForm"/> class with no logging.
@@ -39,7 +40,7 @@ public partial class MainForm : Form
     /// has a parameterless constructor (D14). The application itself uses the overload.
     /// </remarks>
     public MainForm()
-        : this(NullLoggerFactory.Instance, logFilePath: null, useStoredKeys: true)
+        : this(NullLoggerFactory.Instance, logFilePath: null, keyStore: null, choice: null)
     {
     }
 
@@ -54,18 +55,20 @@ public partial class MainForm : Form
     /// The CSV file this run is writing, shown at the bottom of the window so it can be opened
     /// while the app is still running. <see langword="null"/> when nothing is being written.
     /// </param>
-    /// <param name="useStoredKeys">
-    /// <see langword="false"/> for the <c>--demo</c> runs, so UI automation never loads the user's
-    /// saved key — the settings panel would otherwise use it to fetch the live model list.
+    /// <param name="keyStore">
+    /// Where API keys are kept, or <see langword="null"/> to keep one in memory only. The
+    /// <c>--demo</c> runs have none, so UI automation never loads the user's saved key.
     /// </param>
+    /// <param name="choice">Remembers the provider and model, or <see langword="null"/> not to.</param>
     /// <exception cref="ArgumentNullException"><paramref name="loggerFactory"/> is <see langword="null"/>.</exception>
-    public MainForm(ILoggerFactory loggerFactory, string? logFilePath, bool useStoredKeys)
+    internal MainForm(ILoggerFactory loggerFactory, string? logFilePath, IApiKeyStore? keyStore, ProviderChoiceFile? choice)
     {
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger<MainForm>();
         _logFilePath = logFilePath;
+        _choice = choice;
 
         InitializeComponent();
 
@@ -74,7 +77,7 @@ public partial class MainForm : Form
 
         WireLogging();
         WireChatPanelToTheEditor();
-        WireSettingsPanel(useStoredKeys);
+        WireSettingsPanel(keyStore);
 
         _logger.LogInformation(
             "Test host started. LogFile={LogFile} StarterScriptLength={StarterScriptLength}",
@@ -111,16 +114,22 @@ public partial class MainForm : Form
         _chatPanel.SetUnavailable("Enter your API key above, then choose Apply.");
     }
 
-    private void WireSettingsPanel(bool useStoredKeys)
+    private void WireSettingsPanel(IApiKeyStore? keyStore)
     {
-        if (useStoredKeys)
+        // Before the key store, so that only the key for this provider is read.
+        if (_choice?.Load() is { } preference)
         {
-            _settingsPanel.KeyStore = DpapiApiKeyStore.ForApplication(
-                Program.ApplicationName,
-                _loggerFactory.CreateLogger<DpapiApiKeyStore>());
+            _settingsPanel.ShowApplied(preference);
         }
 
+        _settingsPanel.KeyStore = keyStore;
         _settingsPanel.ConfigurationApplied += OnConfigurationApplied;
+
+        // A key saved by an earlier run is used straight away, as ScriptChatHostPanel would.
+        if (_settingsPanel.HasApiKey)
+        {
+            ConfigureChat(_settingsPanel.BuildClientOptions());
+        }
     }
 
     /// <summary>
@@ -143,11 +152,17 @@ public partial class MainForm : Form
 
     private void OnConfigurationApplied(object? sender, ScriptChatConfigurationEventArgs e)
     {
-        // Reads scriptchat.context.md from the output directory; falls back to a host-supplied
+        _choice?.Save(e.ClientOptions);
+        ConfigureChat(e.ClientOptions);
+    }
+
+    private void ConfigureChat(ScriptChatClientOptions clientOptions)
+    {
+        // Reads scriptchat.context.md from the kestrel folder beside the executable; falls back to a host-supplied
         // property if the file is absent (D12). Here the file is the source.
         var orientation = HostOrientationResolver.Resolve(
             hostContext: null,
-            searchDirectory: null,
+            searchDirectory: Path.Combine(AppContext.BaseDirectory, "kestrel"),
             logger: _loggerFactory.CreateLogger(typeof(HostOrientationResolver)));
 
         _lookupListBox.Items.Clear();
@@ -155,7 +170,7 @@ public partial class MainForm : Form
         // LoggerFactory is left unset here: the chat panel fills it in from its own, so a host
         // only has to wire logging once.
         _chatPanel.Configure(
-            e.ClientOptions,
+            clientOptions,
             new ScriptChatSessionOptions
             {
                 SymbolLookup = _symbolLookup,

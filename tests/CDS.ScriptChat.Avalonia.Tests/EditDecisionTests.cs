@@ -24,6 +24,7 @@ public sealed class EditDecisionTests
         harness.Reject.IsEffectivelyEnabled.Should().BeTrue();
         harness.Send.IsEffectivelyEnabled.Should().BeFalse();
         harness.Input.IsEffectivelyEnabled.Should().BeFalse();
+        harness.Status.Should().Be("Accept or reject the edit to continue.");
     });
 
     [TestMethod]

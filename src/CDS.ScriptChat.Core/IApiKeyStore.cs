@@ -15,8 +15,9 @@ public interface IApiKeyStore
     /// <exception cref="IOException">The store could not be read.</exception>
     /// <exception cref="UnauthorizedAccessException">The store refused access.</exception>
     /// <exception cref="System.Security.Cryptography.CryptographicException">
-    /// The key could not be decrypted, and the user should be told so. Throw one of these three for
-    /// a key that exists but cannot be read; they are shown as such rather than as a missing key.
+    /// The key could not be decrypted. Throw for a key that exists but cannot be read, rather than
+    /// returning <see langword="null"/>, so that the user is told. Any exception is handled that way,
+    /// and only its type and code are logged.
     /// </exception>
     string? Load(ScriptChatProvider provider);
 

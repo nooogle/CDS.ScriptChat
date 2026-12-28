@@ -27,6 +27,9 @@ namespace CDS.ScriptChat.Core;
 /// loggers this library and its dependencies see through this wrapper still never report it as
 /// enabled, so no prompt, script, or response content is ever written.
 /// </para>
+/// <para>
+/// Exceptions are dropped at every level, because their messages can hold content too.
+/// </para>
 /// </remarks>
 internal sealed class TraceSuppressingLoggerFactory(ILoggerFactory inner) : ILoggerFactory
 {
@@ -63,7 +66,9 @@ internal sealed class TraceSuppressingLoggerFactory(ILoggerFactory inner) : ILog
                 return;
             }
 
-            inner.Log(logLevel, eventId, state, exception, formatter);
+            // Dropped, because Microsoft.Extensions.AI logs whatever a host's symbol lookup throws,
+            // and its message can name something in the script.
+            inner.Log(logLevel, eventId, state, exception: null, formatter);
         }
     }
 }
