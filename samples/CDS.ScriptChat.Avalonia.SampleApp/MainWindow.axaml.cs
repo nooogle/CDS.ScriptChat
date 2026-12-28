@@ -1,3 +1,5 @@
+using System.Text;
+
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -38,6 +40,12 @@ public partial class MainWindow : Window
 
         API.Log($"{API.PassCount} passed, {API.FailCount} failed.");
         """;
+
+    /// <summary>Only the most recent output is kept, because a text box slows down as its text grows.</summary>
+    private const int MaxOutputLength = 20_000;
+
+    /// <summary>What the script has logged and the window has not shown yet. Lock it before use.</summary>
+    private readonly StringBuilder _pendingOutput = new();
 
     /// <summary>Initialises a new instance of the <see cref="MainWindow"/> class, for the XAML previewer.</summary>
     public MainWindow()
@@ -110,6 +118,7 @@ public partial class MainWindow : Window
         }
         finally
         {
+            ShowPendingOutput();
             _runButton.IsEnabled = true;
         }
     }
@@ -137,11 +146,49 @@ public partial class MainWindow : Window
         await Task.Run(() => script.RunAsync<object?>(globals)).ConfigureAwait(true);
     }
 
-    private void ReportFromScript(string message) => Dispatcher.UIThread.Invoke(() => AppendOutput(message));
+    /// <summary>
+    /// Called from the script's thread, which can log far faster than the window can draw. So lines
+    /// are collected, and shown together when the window has nothing more urgent to do.
+    /// </summary>
+    private void ReportFromScript(string message)
+    {
+        lock (_pendingOutput)
+        {
+            var alreadyScheduled = _pendingOutput.Length > 0;
+            _pendingOutput.AppendLine(message);
 
+            if (_pendingOutput.Length > 2 * MaxOutputLength)
+            {
+                _pendingOutput.Remove(0, _pendingOutput.Length - MaxOutputLength);
+            }
+
+            if (alreadyScheduled)
+            {
+                return;
+            }
+        }
+
+        Dispatcher.UIThread.Post(ShowPendingOutput, DispatcherPriority.Background);
+    }
+
+    private void ShowPendingOutput()
+    {
+        string pending;
+        lock (_pendingOutput)
+        {
+            pending = _pendingOutput.ToString();
+            _pendingOutput.Clear();
+        }
+
+        var output = _outputTextBox.Text + pending;
+        _outputTextBox.Text = output.Length > MaxOutputLength ? output[^MaxOutputLength..] : output;
+        _outputTextBox.CaretIndex = _outputTextBox.Text.Length;
+    }
+
+    /// <summary>Shows one of the app's own messages, after anything the script logged first.</summary>
     private void AppendOutput(string message)
     {
-        _outputTextBox.Text += message + Environment.NewLine;
-        _outputTextBox.CaretIndex = _outputTextBox.Text.Length;
+        ReportFromScript(message);
+        ShowPendingOutput();
     }
 }

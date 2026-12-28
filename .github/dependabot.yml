@@ -20,6 +20,10 @@ updates:
         update-types: [ "version-update:semver-major" ]
       - dependency-name: "Microsoft.Bcl.*"
         update-types: [ "version-update:semver-major" ]
+      # Raised by hand, together with CDS.CSharpScript2: its editors need exactly the same Roslyn,
+      # so a newer one here cannot be restored alongside them (D36).
+      - dependency-name: "Microsoft.CodeAnalysis.*"
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
     groups:
       # Version updates only: majors are left out of this group so they arrive
       # as individual PRs. dependabot-automerge.yml auto-merges minor/patch.

@@ -132,11 +132,25 @@ public partial class MainWindow : Window
 
     private async void OnLogFileButtonClick(object? sender, RoutedEventArgs e)
     {
-        // Whatever opens a .csv, usually a spreadsheet. Every row is flushed, so it is readable while
-        // the app is still running.
-        if (_logFilePath is not null && !await Launcher.LaunchFileInfoAsync(new FileInfo(_logFilePath)).ConfigureAwait(true))
+        if (_logFilePath is null)
         {
-            _logger.LogError("Could not open the log file at {LogFile}.", _logFilePath);
+            return;
+        }
+
+        var opened = false;
+        try
+        {
+            // Whatever opens a .csv, usually a spreadsheet. Every row is flushed, so it is readable
+            // while the app is still running.
+            opened = await Launcher.LaunchFileInfoAsync(new FileInfo(_logFilePath)).ConfigureAwait(true);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Opening the log file failed.");
+        }
+
+        if (!opened)
+        {
             _logFileText.Text = $"Could not open {_logFilePath}";
         }
     }

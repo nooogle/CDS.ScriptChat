@@ -80,6 +80,20 @@ public sealed class SampleAppTests
     });
 
     [TestMethod]
+    public Task ScriptThatLogsALot_KeepsTheEndOfItsOutput() => Ui.RunAsync(async () =>
+    {
+        using var app = new KeychainTestApp();
+        var window = Show(app);
+        Editor(window).Script = "for (var i = 0; i < 200_000; i++) API.Log(i.ToString());";
+
+        var output = await RunAsync(window);
+
+        output.Should().EndWith("199998" + Environment.NewLine + "199999" + Environment.NewLine);
+        output!.Length.Should().BeLessThanOrEqualTo(20_000);
+        window.Close();
+    });
+
+    [TestMethod]
     public Task WithNoKey_ChatIsOffAndSaysWhatToDo() => Ui.RunAsync(() =>
     {
         using var app = new KeychainTestApp();
