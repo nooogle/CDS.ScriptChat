@@ -35,9 +35,11 @@ What it gives you:
 - `ScriptChatController`, `ScriptChatHostController` and
   `ScriptChatSettingsController` — everything a chat panel does apart from
   drawing it, for building your own UI. They raise `INotifyPropertyChanged` and
-  expose the transcript as an observable collection. Use them from the UI thread.
-- `IApiKeyStore` / `DpapiApiKeyStore` — per-user API key storage. The DPAPI one
-  is Windows only.
+  expose the transcript as an observable collection. Use them from the UI thread,
+  and dispose them when finished with.
+- `IApiKeyStore` — per-user API key storage, with `DpapiApiKeyStore` for Windows
+  and `KeychainApiKeyStore` for macOS. A Keychain call can block while macOS asks
+  the user for permission.
 - `ScriptChatTarget` — describes one of a host's scripts (name, read/write
   delegates, session-options factory) for `CDS.ScriptChat.WinForms`'s
   `ScriptChatHostPanel` to drive a conversation per script.

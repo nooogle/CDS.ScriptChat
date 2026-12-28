@@ -32,6 +32,7 @@
 		<!-- Shared with the Core tests rather than duplicated, so the scripted chat clients
 		     stay in one place. -->
 		<Compile Include="..\CDS.ScriptChat.Core.Tests\FakeApiKeyStore.cs" Link="FakeApiKeyStore.cs" />
+		<Compile Include="..\CDS.ScriptChat.Core.Tests\KeychainTestApp.cs" Link="KeychainTestApp.cs" />
 		<Compile Include="..\CDS.ScriptChat.Core.Tests\SampleScriptTypes.cs" Link="SampleScriptTypes.cs" />
 		<Compile Include="..\CDS.ScriptChat.Core.Tests\QuotingProvider.cs" Link="QuotingProvider.cs" />
 		<Compile Include="..\CDS.ScriptChat.Core.Tests\FakeChatClient.cs" Link="FakeChatClient.cs" />

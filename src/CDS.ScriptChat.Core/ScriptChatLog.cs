@@ -476,4 +476,18 @@ internal static partial class ScriptChatLog
         Level = LogLevel.Warning,
         Message = "The chosen provider and model could not be saved; they apply to this session only. ErrorType={ErrorType} ErrorCode={ErrorCode}")]
     public static partial void PreferenceNotSaved(this ILogger logger, string errorType, int errorCode);
+
+    [LoggerMessage(
+        EventId = 2207,
+        EventName = "KeychainFailed",
+        Level = LogLevel.Warning,
+        Message = "Keychain would not {Operation} the {Provider} key. Status={Status}")]
+    public static partial void KeychainFailed(this ILogger logger, string operation, ScriptChatProvider provider, int status);
+
+    [LoggerMessage(
+        EventId = 2208,
+        EventName = "KeychainItemUnreadable",
+        Level = LogLevel.Warning,
+        Message = "The {Provider} Keychain item is not a valid key. ByteLength={ByteLength}")]
+    public static partial void KeychainItemUnreadable(this ILogger logger, ScriptChatProvider provider, int byteLength);
 }
