@@ -34,5 +34,25 @@ and encrypted for your account on Windows. Then try asking:
 You see the change as a diff, and nothing touches the editor until you accept it. Press **Run** to see
 the result. On macOS, F5 may need the fn key.
 
+## Asking about an image
+
+The picture above the editor shows the parts on the fixture, with one out of tolerance in red. The
+sample offers it to the chat with one more line, which adds the **Attach current image** button:
+
+```csharp
+_chatPanel.HostImageProvider = () => new ScriptChatImage(_fixtureView.ToPng(), "image/png");
+```
+
+Press it, then ask:
+
+> *Which part is out of tolerance in this picture, and would the script catch it?*
+
+You can also attach your own image with **Attach image…**, by pasting it, or by dropping it on the
+panel. An attached image goes to the AI provider again with every later message until you start a new
+conversation. See
+[What leaves the user's computer](../../README.md#what-leaves-the-users-computer).
+
+## More
+
 What `AddScript` does with `ScriptGlobals`, and the two things to copy into your own app, are explained
 in the [WinForms sample's readme](../CDS.ScriptChat.SampleApp/readme.md).

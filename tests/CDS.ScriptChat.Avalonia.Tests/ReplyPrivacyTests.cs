@@ -5,6 +5,7 @@ using Avalonia.Input;
 
 using AwesomeAssertions;
 
+using CDS.ScriptChat.Core;
 using CDS.ScriptChat.Core.Tests;
 
 using Markdig.Syntax;
@@ -210,6 +211,10 @@ public sealed class ReplyPrivacyTests
         // Far more than a test runner writes about itself, so that a copy could not be missed.
         var reply = string.Concat(Enumerable.Repeat("Some words of a reply.\n\n", 10_000));
         using var harness = PanelHarness.With(FakeChatClient.Text(reply));
+
+        // A picture that can be drawn, made larger than the limit below by what follows it.
+        harness.Panel.Controller.AttachImage(
+            new ScriptChatImage((byte[])[.. Pictures.Png(30, 20), .. new byte[1_000_000]], "image/png"));
         var before = ProcessWrites.Bytes;
 
         await harness.AskAsync("hello");

@@ -14,7 +14,8 @@
   </UserControl.Styles>
 
   <!-- The controller is the grid's DataContext and not the panel's, which belongs to the host. -->
-  <Grid x:Name="_root" x:DataType="core:ScriptChatController" RowDefinitions="*,Auto,Auto,Auto">
+  <Grid x:Name="_root" x:DataType="core:ScriptChatController" RowDefinitions="*,Auto,Auto,Auto,Auto"
+        DragDrop.AllowDrop="True" DragDrop.DragOver="OnDragOver" DragDrop.Drop="OnDrop">
     <Border BorderBrush="#60808080" BorderThickness="1">
       <ScrollViewer x:Name="_scroller" ScrollChanged="OnTranscriptScrollChanged">
         <ItemsControl x:Name="_transcript"
@@ -49,7 +50,49 @@
                TextWrapping="Wrap"
                AutomationProperties.LiveSetting="Polite" />
 
-    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+    <StackPanel Grid.Row="3" Spacing="6" Margin="0,0,0,6">
+      <ScrollViewer MaxHeight="150" IsVisible="{Binding !!Attachments.Count}">
+        <ItemsControl x:Name="_attachments"
+                      ItemsSource="{Binding Attachments}"
+                      IsEnabled="{Binding CanSend}"
+                      AutomationProperties.Name="Images to send">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="core:ScriptChatImage">
+              <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,8,6">
+                <local:ImageThumbnail MaxWidth="120" MaxHeight="64" />
+                <Button x:Name="_removeButton"
+                        Content="✕"
+                        Padding="5,2"
+                        VerticalAlignment="Top"
+                        ToolTip.Tip="Remove this image"
+                        AutomationProperties.Name="Remove image"
+                        Click="OnRemoveButtonClick" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <WrapPanel ItemSpacing="6" LineSpacing="6">
+        <Button x:Name="_attachButton"
+                Content="Attach image…"
+                IsEnabled="{Binding CanSend}"
+                ToolTip.Tip="Sent to the AI provider with this message, and again with every later one until you start a new conversation. You can also paste an image, or drop one here."
+                Click="OnAttachButtonClick" />
+        <Button x:Name="_attachHostImageButton"
+                Content="Attach current image"
+                IsEnabled="{Binding CanSend}"
+                IsVisible="{Binding CanAttachHostImage}"
+                ToolTip.Tip="Attach the image this app is showing. Sent to the AI provider with this message, and again with every later one until you start a new conversation."
+                Click="OnAttachHostImageButtonClick" />
+      </WrapPanel>
+    </StackPanel>
+
+    <Grid Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="6">
       <TextBox x:Name="_inputTextBox"
                Text="{Binding InputText, Mode=TwoWay}"
                IsEnabled="{Binding CanSend}"

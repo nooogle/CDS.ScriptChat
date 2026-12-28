@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Media.Imaging;
 
 using AwesomeAssertions;
 
@@ -90,6 +91,25 @@ public sealed class SampleAppTests
 
         output.Should().EndWith("199998" + Environment.NewLine + "199999" + Environment.NewLine);
         output!.Length.Should().BeLessThanOrEqualTo(20_000);
+        window.Close();
+    });
+
+    [TestMethod]
+    public Task CurrentImage_Attached_IsThePictureOfTheFixture() => Ui.RunAsync(async () =>
+    {
+        using var app = new KeychainTestApp();
+        var window = Show(app);
+        var client = new FakeChatClient(FakeChatClient.Text("Two parts are red."));
+        Chat(window).AttachSession(new ScriptChatSession(client));
+        Ui.Settle();
+
+        window.Click(window.Find<Button>("_attachHostImageButton"));
+        await AskAsync(window, "Which parts look wrong?");
+
+        var sent = client.ReceivedRequests.Single()[^1].Contents.OfType<DataContent>().Should().ContainSingle().Which;
+        sent.MediaType.Should().Be("image/png");
+        using var picture = new Bitmap(new MemoryStream(sent.Data.ToArray()));
+        picture.PixelSize.Width.Should().BeGreaterThan(400);
         window.Close();
     });
 

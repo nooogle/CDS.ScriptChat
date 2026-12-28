@@ -37,6 +37,8 @@ ChatPanel.UseStoredKey("MyApp");    // settings window, and the key where it can
   control and depends on none.
 - There is nothing to add to `App.axaml`: the panel carries its own styles.
 - Proposed edits are shown as a diff and applied only when the user accepts.
+- The user can attach images to a message and ask about them. See
+  [Images](#images), and read what it says about privacy before you ship.
 - Enter sends; Shift+Enter or Ctrl+Enter adds a line. Up and Down recall earlier
   prompts.
 - Call `Dispose` when you have finished with the panel. Removing it from the
@@ -49,6 +51,32 @@ ChatPanel.UseStoredKey("MyApp");    // settings window, and the key where it can
 
 There is a complete example in
 [`samples/CDS.ScriptChat.Avalonia.SampleApp`](https://github.com/nooogle/CDS.ScriptChat/tree/master/samples/CDS.ScriptChat.Avalonia.SampleApp).
+
+## Images
+
+The user can attach PNG, JPEG, GIF and WebP images with **Attach image…**, by
+pasting, or by dropping them on the panel. Each is shown above the input box,
+where it can be removed until the message is sent. A conversation holds up to 20
+images and 60 MB, with at most 7.5 MB each. Anything over is refused with the
+reason, never shrunk or left out quietly.
+
+To offer the image your app is showing, set one callback. It adds an **Attach
+current image** button:
+
+```csharp
+ChatPanel.HostImageProvider = () =>
+    camera.LastFrameAsPng() is { } png ? new ScriptChatImage(png, "image/png") : null;
+```
+
+It is called on the UI thread, and only when the user presses the button.
+
+**Tell your users that an image is sent to the AI provider again with every later
+message**, until they start a new conversation or change provider or model. The
+whole file goes, including any place and time stored in a photo. See
+[What leaves the user's computer](https://github.com/nooogle/CDS.ScriptChat#what-leaves-the-users-computer).
+
+There is no switch to hide **Attach image…**. If your users must not send images,
+do not use this version of the panel.
 
 ## Where the API key is kept
 
@@ -88,14 +116,18 @@ ChatPanel.UseStoredKey(new MyKeyStore(), "MyApp");    // your IApiKeyStore
 **Bring your own key.** The key goes nowhere except the key store and the
 provider SDK call. The key box cannot be copied from, and the settings window is
 cleared when it closes.
-Prompts, scripts and replies are never logged, cached or sent anywhere else.
+Prompts, scripts, images and replies go only to that provider. This package never
+logs them or writes them to disk. The provider may cache them for a short time,
+and Claude requests ask it to:
+[What leaves the user's computer](https://github.com/nooogle/CDS.ScriptChat#what-leaves-the-users-computer).
 
 ### Replies cannot load anything
 
 Replies are drawn by [MarkView.Avalonia](https://github.com/Kryptos-FR/MarkView.Avalonia),
 which fetches remote images by default. The panel's viewers do not:
 
-- images of every kind are dropped, whether remote, local or embedded;
+- images of every kind are dropped, whether remote, local or embedded (images the
+  user attached are drawn separately, from memory);
 - only `http` and `https` links are kept, and they open only on a click;
 - raw HTML is shown as text.
 

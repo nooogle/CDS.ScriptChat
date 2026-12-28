@@ -17,8 +17,8 @@ and Fable.
 
 ## Status
 
-- **Milestone 6** (image analysis) — **in progress**. Step 1, Core, is code complete
-  (2026-12-28), D39. See "Milestones 3–7" below.
+- **Milestone 6** (image analysis) — **code complete** (2026-12-28), D39: Core, then the
+  Avalonia panel. Not yet tried with a real key. See "Milestones 3–7" below.
 - **Milestone 5, step 6** (docs and getting 2.0 ready) — **code complete** (2026-12-28), D37 and D38.
   2.0 was released on 2026-12-28.
 - **Milestone 5, step 5** (Avalonia sample app and test host) — **complete** (2026-12-28),
@@ -537,6 +537,17 @@ in `CDS.ImageDisplay.Avalonia`, whose image panel that app will use:
 - **Order, one PR each:** (1) Core, (2) the Avalonia panel, its sample and the docs.
 - **Step 1 is code complete (2026-12-28):** D39. Tests run the real Anthropic and OpenAI SDKs
   over a fake transport, and check that a later message repeats an earlier image unchanged.
+- **Step 2 is code complete (2026-12-28):** the Avalonia panel, its sample and the docs. WinForms
+  has no image UI until a host asks for it.
+- **Behaviour chosen in step 2:** a paste takes files first, because macOS puts a copied file's
+  name beside it as text, then text, because spreadsheets put a picture of the copied cells beside
+  it, and only then a bitmap, which is attached as PNG. A drop is accepted only while a message
+  could be sent, and anything that is not a file or a bitmap is left for the host. Several files
+  chosen together are each added or refused, and the status line says how many were refused and
+  why. Thumbnails are decoded in memory by a control of our own, which only ever shows a
+  `ScriptChatImage`, so D32 still holds for images in replies.
+- **The buttons' tooltips say that an image is resent with every later message**, so that the user
+  is told where they choose it and not only in a readme.
 
 ### Milestone 7 — image generation (D30)
 
