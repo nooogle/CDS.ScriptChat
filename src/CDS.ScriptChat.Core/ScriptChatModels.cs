@@ -29,7 +29,8 @@ public static class ScriptChatModels
     /// <summary>Gets the default Claude model.</summary>
     /// <remarks>
     /// A property rather than a constant, which would be compiled into the calling app and stay
-    /// there when this library is updated.
+    /// there when this library is updated. The current default, Opus 5.6, needs an API
+    /// organisation with 30-day data retention; one with zero data retention gets a 400.
     /// </remarks>
     public static string ClaudeDefault => s_claudeModels[0];
 

@@ -332,7 +332,7 @@ public sealed class ScriptChatSessionTests
     }
 
     [TestMethod]
-    public async Task SetEditDisposition_Accepted_RewritesTheFrozenToolResultForTheNextTurn()
+    public async Task SetEditDisposition_Accepted_TellsTheModelInTheNextUserMessage()
     {
         var client = new FakeChatClient(
             FakeChatClient.ToolCall("propose_script_edit", new Dictionary<string, object?>
@@ -349,12 +349,12 @@ public sealed class ScriptChatSessionTests
         session.SetEditDisposition(session.Turns.Count - 1, EditDisposition.Accepted);
         await session.SendAsync("Thanks", "var x = 2;");
 
-        GetToolResultTexts(client.ReceivedRequests[2])
-            .Should().ContainSingle(text => text!.Contains("accepted", StringComparison.OrdinalIgnoreCase));
+        client.ReceivedRequests[2][^1].Role.Should().Be(ChatRole.User);
+        client.ReceivedRequests[2][^1].Text.Should().Contain("The user accepted the edit you proposed (Bump x).");
     }
 
     [TestMethod]
-    public async Task SetEditDisposition_Rejected_RewritesTheFrozenToolResultForTheNextTurn()
+    public async Task SetEditDisposition_Rejected_TellsTheModelInTheNextUserMessage()
     {
         var client = new FakeChatClient(
             FakeChatClient.ToolCall("propose_script_edit", new Dictionary<string, object?>
@@ -371,8 +371,8 @@ public sealed class ScriptChatSessionTests
         session.SetEditDisposition(session.Turns.Count - 1, EditDisposition.Rejected);
         await session.SendAsync("Actually leave it", SampleScript);
 
-        GetToolResultTexts(client.ReceivedRequests[2])
-            .Should().ContainSingle(text => text!.Contains("rejected", StringComparison.OrdinalIgnoreCase));
+        client.ReceivedRequests[2][^1].Role.Should().Be(ChatRole.User);
+        client.ReceivedRequests[2][^1].Text.Should().Contain("The user rejected the edit you proposed (Bump x).");
     }
 
     [TestMethod]
@@ -399,7 +399,7 @@ public sealed class ScriptChatSessionTests
     }
 
     [TestMethod]
-    public async Task SetEditDisposition_AcceptedOnPatchProposal_RewritesTheFrozenToolResultForTheNextTurn()
+    public async Task SetEditDisposition_AcceptedOnPatchProposal_TellsTheModelInTheNextUserMessage()
     {
         var client = new FakeChatClient(
             FakeChatClient.ToolCall("propose_script_patch", new Dictionary<string, object?>
@@ -419,9 +419,92 @@ public sealed class ScriptChatSessionTests
         session.SetEditDisposition(session.Turns.Count - 1, EditDisposition.Accepted);
         await session.SendAsync("Thanks", "var x = 2;");
 
-        GetToolResultTexts(client.ReceivedRequests[2])
-            .Should().ContainSingle(text => text!.Contains("accepted", StringComparison.OrdinalIgnoreCase));
+        client.ReceivedRequests[2][^1].Role.Should().Be(ChatRole.User);
+        client.ReceivedRequests[2][^1].Text.Should().Contain("The user accepted the edit you proposed (Bump x).");
     }
+
+    [TestMethod]
+    [DataRow(EditDisposition.Accepted)]
+    [DataRow(EditDisposition.Rejected)]
+    public async Task SetEditDisposition_AfterTheEditWasSent_LeavesTheSentHistoryAlone(EditDisposition disposition)
+    {
+        // Claude refuses a conversation whose earlier messages have been changed (D38).
+        var client = new FakeChatClient(
+            ProposeBumpX(),
+            FakeChatClient.Text("Done."),
+            FakeChatClient.Text("Sure, anything else?"));
+
+        var session = new ScriptChatSession(client);
+        await session.SendAsync("Set x to 2", SampleScript);
+        var sentResult = GetToolResultTexts(client.ReceivedRequests[1]).Single();
+
+        session.SetEditDisposition(session.Turns.Count - 1, disposition);
+        await session.SendAsync("Thanks", SampleScript);
+
+        GetToolResultTexts(client.ReceivedRequests[2]).Should().ContainSingle().Which.Should().Be(sentResult);
+        sentResult.Should().Contain("not applied until they accept it");
+    }
+
+    [TestMethod]
+    public async Task SetEditDisposition_OnceTold_IsNotRepeatedInLaterMessages()
+    {
+        var client = new FakeChatClient(
+            ProposeBumpX(),
+            FakeChatClient.Text("Done."),
+            FakeChatClient.Text("Sure."),
+            FakeChatClient.Text("Still here."));
+
+        var session = new ScriptChatSession(client);
+        await session.SendAsync("Set x to 2", SampleScript);
+        session.SetEditDisposition(session.Turns.Count - 1, EditDisposition.Accepted);
+        await session.SendAsync("Thanks", "var x = 2;");
+        await session.SendAsync("One more thing", "var x = 2;");
+
+        client.ReceivedRequests[3][^1].Text.Should().NotContain("edit you proposed");
+    }
+
+    [TestMethod]
+    public async Task Reset_WithADecisionNotYetSent_DropsIt()
+    {
+        var client = new FakeChatClient(
+            ProposeBumpX(),
+            FakeChatClient.Text("Done."),
+            FakeChatClient.Text("Hello."));
+
+        var session = new ScriptChatSession(client);
+        await session.SendAsync("Set x to 2", SampleScript);
+        session.SetEditDisposition(session.Turns.Count - 1, EditDisposition.Accepted);
+        session.Reset();
+        await session.SendAsync("Hello", SampleScript);
+
+        client.ReceivedRequests[2][^1].Text.Should().NotContain("edit you proposed");
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow(" ")]
+    public async Task SendAsync_LookupWithoutASymbolName_TellsTheModelWithoutAskingTheHost(string? symbolName)
+    {
+        var provider = new StubSymbolLookupProvider([]);
+        var client = new FakeChatClient(
+            FakeChatClient.ToolCall("lookup_symbol", new Dictionary<string, object?> { ["symbolName"] = symbolName }),
+            FakeChatClient.Text("Which symbol?"));
+
+        var session = new ScriptChatSession(client, new ScriptChatSessionOptions { SymbolLookup = provider });
+        var result = await session.SendAsync("Look it up", SampleScript);
+
+        provider.Calls.Should().BeEmpty();
+        result.SymbolsLookedUp.Should().BeEmpty();
+        GetToolResultTexts(client.ReceivedRequests[1]).Should().ContainSingle()
+            .Which.Should().Contain("No symbol name was given");
+    }
+
+    private static ChatResponse ProposeBumpX() =>
+        FakeChatClient.ToolCall("propose_script_edit", new Dictionary<string, object?>
+        {
+            ["newScript"] = "var x = 2;",
+            ["summary"] = "Bump x",
+        });
 
     private static IEnumerable<string?> GetToolResultTexts(IEnumerable<ChatMessage> messages) =>
         messages

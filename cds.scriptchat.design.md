@@ -17,9 +17,9 @@ and Fable.
 
 ## Status
 
-- **Next: release 2.0**, then image analysis, milestone 6 (planned 2026-12-24, D26–D37). See "Milestones 3–7" below for the order and the open
+- **Next: release 2.0**, then image analysis, milestone 6 (planned 2026-12-24, D26–D38). See "Milestones 3–7" below for the order and the open
   questions.
-- **Milestone 5, step 6** (docs and getting 2.0 ready) — **code complete** (2026-12-28), D37.
+- **Milestone 5, step 6** (docs and getting 2.0 ready) — **code complete** (2026-12-28), D37 and D38.
   2.0 is not tagged or published yet.
 - **Milestone 5, step 5** (Avalonia sample app and test host) — **complete** (2026-12-28),
   D36. Tried with a real key on Windows and macOS by Jon (2026-12-28).
@@ -84,7 +84,8 @@ and Fable.
   (66 Core + 77 WinForms, solution builds clean, zero warnings). `ScriptChatClientFactory`
   wires `Microsoft.Extensions.AI.OpenAI` for real; `ScriptChatSession` rewrites
   the frozen `propose_script_edit` tool-result on accept/reject so a later
-  turn's history matches what actually happened to the script (UC2).
+  turn's history matches what actually happened to the script (UC2). *(Replaced by D38: the
+  decision now goes in the next user message.)*
   - **8-angle code review run against the diff** (correctness, efficiency, reuse,
     simplification, altitude, CLAUDE.md conventions, removed-behaviour, cross-file
     tracing). Three independent angles converged on the same root issue — the
@@ -256,6 +257,7 @@ app can use whichever fits its own project layout better.
 | D35 | **On macOS, keys go in the login keychain, one item per application and provider, and saving deletes the old item and adds a new one** (2026-12-28, Jon). The service is `<applicationName>.scriptchat` and the account is the provider's name. **The file-based keychain, not the newer data protection one**, which returned -34018 to an app with no signing entitlement. Items are marked as not synchronising to iCloud. **Never `SecItemUpdate`:** measured on macOS 27.3.1 with two ad-hoc signatures, another build's update reported success, and then neither build could read the key. Delete and add worked, and the new build could read the result. The cost is that if the add fails the old key has gone too; the user is told that the key was not stored and that an earlier one may have been removed, and the new key stays in the box. **What a rebuild does:** changing only managed code leaves the native launcher's signature alone, and the key stays readable. A different ad-hoc signature is refused, so macOS asks the user; saving the key again settles it. **Failures** become the exceptions `IApiKeyStore` names, with the status code as `HResult`: cancelled, denied, locked with nobody to ask, and another program's item are `UnauthorizedAccessException`; an item that is not text is `CryptographicException`; the rest are `IOException`. Settings messages now say what happened instead of naming the exception type. **`ScriptChatSettingsController` is `IDisposable`** and takes no key afterwards, replacing three calls that had to be made in order. **Forgetting a key still does not stop a chat using it** (D34 reaffirmed). |
 | D36 | **Core requires no newer a Roslyn than `CDS.CSharpScript2` does, currently 5.12.0** (2026-12-28). #80 moved it to 5.13.0. The script editors depend on `Microsoft.CodeAnalysis.CSharp.Features`, which has no 5.13.0 and accepts only an exactly matching compiler package, so an app using this library with one of those editors could not restore. D22 chose the version to match the hosts, and this restates it as a rule. The Avalonia sample uses both, so a bump that breaks it now fails the build. |
 | D37 | **Settled before 2.0, because it is expensive to change afterwards** (2026-12-28, Jon). **`UseStoredKey` handles any exception** from the key store or the host's preference callback, logs its type and code, and leaves the settings usable; it runs as the app starts, and the store can be the host's own. **While an edit waits for a decision the status line says so**, in place of `ReadyStatus`, from the Core controller. **Logs no longer hold symbol names**, which can come from the user's script, nor any exception or the text given to `SetUnavailable`; this narrows D16, which allowed names and exceptions. `TraceSuppressingLoggerFactory` drops every exception, because `Microsoft.Extensions.AI` logs whatever a host's symbol lookup throws. **`ScriptChatModels.ClaudeDefault` is a property**, because a constant is compiled into the host. **The release workflow publishes Core first and stops when a push fails**; before, a failure could pass unnoticed. The remaining positional records stay as they are: a property can be added to one later without breaking callers. |
+| D38 | **What has been sent to the model is never changed; a decision on an edit goes in the next user message** (2026-12-28, from the review before 2.0). Until then, accepting or rejecting rewrote the stored tool result, which milestone 2 had chosen over a separate note. Opus 5.6 and Sonnet 5.6 return a 400 when anything before a returned thinking block has changed, and the 5.5 models may, so the message after any accepted or rejected edit could have failed. The conversation now only grows, for every provider. A test over the real Anthropic SDK checks that each request repeats the last one unchanged. **Opus 5.6, the default Claude model, needs an API organisation with 30-day data retention**; one with zero data retention gets a 400 and has to choose another model, such as Sonnet 5.6 or Opus 5.5. The readme says so. |
 
 ## Logging
 
@@ -395,7 +397,8 @@ in `ScriptChatClientFactory` so it constructs a real `IChatClient` instead of th
    ceiling the way Anthropic's does, the ceiling is applied via
    `.AsBuilder().ConfigureOptions(o => o.MaxOutputTokens ??= options.MaxOutputTokens)`
    instead. `ScriptChatProvider.Grok` still throws `NotSupportedException`.
-2. **Disposition reconciliation in `ScriptChatSession`** — **done, revised after review.**
+2. **Disposition reconciliation in `ScriptChatSession`** — **done, revised after review;
+   replaced by D38, so the mechanism described here is no longer in the code.**
    A `_turnProposalResults` list (parallel to `_turns`) keeps a reference to each
    turn's `propose_script_edit` `FunctionResultContent`. `SetEditDisposition`
    mutates that object's `Result` in place — it's the same instance already
@@ -433,7 +436,7 @@ in `ScriptChatClientFactory` so it constructs a real `IChatClient` instead of th
   later one is **accepted**, the model's replies stay consistent with the
   script's actual state — it doesn't act as though a rejected edit took effect.
   **Met** — covered by unit tests against `FakeChatClient`
-  (`SetEditDisposition_Accepted/Rejected_RewritesTheFrozenToolResultForTheNextTurn`),
+  (`SetEditDisposition_Accepted/Rejected_TellsTheModelInTheNextUserMessage`, as renamed by D38),
   by a real-OpenAI-wire-format integration test (`ScriptChatSessionOpenAIIntegrationTests`),
   and by Jon's live walkthrough against the real API on 2026-08-14.
 - All milestone 1 acceptance criteria still pass (regression bar) — **met**,
@@ -502,7 +505,7 @@ in `CDS.ImageDisplay.Avalonia`, whose image panel that app will use:
   cross-platform equivalent. They link the WinForms samples' API, canned conversations and CSV
   log. Headless tests take the sample through a question, an accepted edit, a rejected edit and a
   run, with a scripted model.
-- **Step 6 is code complete (2026-12-28):** D37, the docs, and a check of the packages. The
+- **Step 6 is code complete (2026-12-28):** D37, D38, the docs, and a check of the packages. The
   WinForms Playground builds against 2.0 with only the version number changed, and a new
   Avalonia app made from the package readme alone builds and runs.
 - **Checked by hand on macOS (Jon, 2026-12-28):** a real Claude conversation with an accepted
@@ -627,7 +630,7 @@ Job 5 / D22.)*
 - ~~**Milestone 2 — disposition reconciliation mechanism**~~ — resolved: mutate
   the stored `FunctionResultContent.Result` in place (it's settable, and the
   same object instance already sits in `_history`), rather than injecting a
-  separate note.
+  separate note. *(Reversed by D38: a separate note is what it does now.)*
 
 ## Future milestones (deferred by design, not gaps)
 

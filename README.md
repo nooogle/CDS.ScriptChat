@@ -367,10 +367,16 @@ still load.
   user can still open the settings.
 - **The status line** says "Accept or reject the edit to continue." while an edit
   is waiting, instead of the provider and model.
+- **The default Claude model** is now Opus 5.6. It needs an API organisation with
+  30-day data retention. With zero data retention, requests fail with a 400, so
+  choose another model, such as Sonnet 5.6 or Opus 5.5.
+- **Accepting or rejecting an edit** is reported to the model at the start of the
+  next message. Earlier messages are never changed, because the newest Claude
+  models refuse a conversation that has been edited.
 - **`ToString()`** on a record that holds a prompt, script or reply gives only
   the type name.
-- **Log categories:** event IDs are unchanged, but messages from the panels now
-  have categories under `CDS.ScriptChat.Core` instead of
+- **Log categories:** event IDs are unchanged, except that 1033 is gone. Messages
+  from the panels now have categories under `CDS.ScriptChat.Core` instead of
   `CDS.ScriptChat.WinForms`. Update any filter that names a category.
 - **Log contents:** failures are logged by error type and code without the
   exception, because its message can quote the API key or the script. Symbol

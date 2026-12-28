@@ -39,16 +39,14 @@ public sealed class ScriptChatSession
     private readonly List<string> _turnBaselines = [];
 
     /// <summary>
-    /// The <c>propose_script_edit</c> tool-result content for each turn, parallel to
-    /// <see cref="_turns"/>; <see langword="null"/> for turns that proposed no edit. Kept so
-    /// <see cref="SetEditDisposition"/> can update the frozen "not applied yet" result text once
-    /// the user actually accepts or rejects — otherwise a later turn's history tells the model
-    /// its edit is still pending even after the user has decided (UC2).
+    /// Decisions on edits that the model has not been told about yet, oldest first. They go into
+    /// the next user message. What has already been sent is never rewritten, because Claude
+    /// refuses a conversation whose earlier messages have changed (D38).
     /// </summary>
-    private readonly List<FunctionResultContent?> _turnProposalResults = [];
+    private readonly List<(int TurnIndex, EditDisposition Disposition)> _untoldDecisions = [];
 
     /// <summary>
-    /// Guards <see cref="_turns"/>, <see cref="_turnBaselines"/>, and <see cref="_turnProposalResults"/>.
+    /// Guards <see cref="_turns"/>, <see cref="_turnBaselines"/>, and <see cref="_untoldDecisions"/>.
     /// <see cref="SendAsync"/> awaits the provider with <c>ConfigureAwait(false)</c>, so
     /// <see cref="AddTurn"/> can resume on a thread-pool thread while <see cref="SetEditDisposition"/>
     /// runs concurrently on the host's UI thread for an earlier, still-pending turn; without this,
@@ -68,24 +66,12 @@ public sealed class ScriptChatSession
     private ScriptEditProposal? _capturedProposal;
 
     /// <summary>
-    /// The <c>CallId</c> of the call that produced
-    /// <see cref="_capturedProposal"/>, captured at the moment of the call via
-    /// <see cref="FunctionInvokingChatClient.CurrentContext"/> rather than re-derived afterwards
-    /// by scanning <c>response.Messages</c> for the tool name — one source of truth for "which
-    /// call won" instead of two that could drift apart.
-    /// </summary>
-    private string? _capturedProposalCallId;
-
-    /// <summary>
     /// Set by the <c>propose_script_patch</c> tool during a turn, read once the turn completes.
     /// Parallel to <see cref="_capturedProposal"/> — a turn proposes at most one kind of edit,
     /// but which tool it called is not known until the response comes back, so both are tracked
     /// independently rather than through one shared field.
     /// </summary>
     private ScriptPatchProposal? _capturedPatchProposal;
-
-    /// <summary>The <c>CallId</c> of the call that produced <see cref="_capturedPatchProposal"/>.</summary>
-    private string? _capturedPatchProposalCallId;
 
     /// <summary>
     /// The script <see cref="SendAsync"/> was called with for the turn in flight, so
@@ -220,9 +206,7 @@ public sealed class ScriptChatSession
         try
         {
             _capturedProposal = null;
-            _capturedProposalCallId = null;
             _capturedPatchProposal = null;
-            _capturedPatchProposalCallId = null;
             _currentScript = currentScript;
             _symbolsLookedUp.Clear();
 
@@ -231,7 +215,7 @@ public sealed class ScriptChatSession
                 _history.Add(new ChatMessage(ChatRole.System, BuildSystemPrompt()));
             }
 
-            var userTurn = BuildUserTurn(userMessage, currentScript);
+            var userTurn = BuildUserTurn(userMessage, currentScript, TakeUntoldDecisions());
 
             _logger.TurnStarted(turnIndex, userMessage.Length, currentScript.Length, _history.Count);
 
@@ -255,13 +239,6 @@ public sealed class ScriptChatSession
             // silently combining or picking whichever happened to run last.
             var patchProposal = proposal is null ? _capturedPatchProposal : null;
 
-            var proposalCallId = proposal is not null ? _capturedProposalCallId
-                : patchProposal is not null ? _capturedPatchProposalCallId
-                : null;
-            var proposalResultContent = proposalCallId is null
-                ? null
-                : FindProposalResultContent(response.Messages, proposalCallId);
-
             var hasProposal = proposal is not null || patchProposal is not null;
 
             AddTurn(
@@ -274,8 +251,7 @@ public sealed class ScriptChatSession
                     EditSummary = proposal?.Summary ?? patchProposal?.Summary,
                     Disposition = hasProposal ? EditDisposition.PendingReview : EditDisposition.None,
                 },
-                currentScript,
-                proposalResultContent);
+                currentScript);
 
             _logger.TurnCompleted(
                 turnIndex,
@@ -323,9 +299,8 @@ public sealed class ScriptChatSession
     /// <see cref="EditDisposition.Accepted"/> or <see cref="EditDisposition.Rejected"/>.
     /// </param>
     /// <remarks>
-    /// Also rewrites that turn's <c>propose_script_edit</c> tool-result content in
-    /// <see cref="_history"/> from "not applied yet" to what actually happened, so a later turn
-    /// doesn't send the model a history where it still believes the edit is undecided (UC2).
+    /// The model is told with the next message, so that a later turn does not still believe the
+    /// edit is undecided (UC2).
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="turnIndex"/> is out of range.</exception>
     /// <exception cref="ArgumentException"><paramref name="disposition"/> is not a user decision.</exception>
@@ -352,22 +327,9 @@ public sealed class ScriptChatSession
 
             _turns[turnIndex] = turn with { Disposition = disposition };
 
-            var resultContent = _turnProposalResults[turnIndex];
-            if (resultContent is not null)
-            {
-                resultContent.Result = disposition == EditDisposition.Accepted
-                    ? "The user accepted this edit. The script now reflects it."
-                    : "The user rejected this edit. The script is unchanged from before this proposal.";
-            }
-            else
-            {
-                // Should be unreachable — HasProposedEdit is true, so FindProposalResultContent
-                // should have matched something when the turn was added. Logged rather than
-                // silently accepted: without this, the turn would show as Accepted/Rejected in
-                // the UI while the model's own history still says the edit is undecided, and
-                // nothing would explain why (this is the exact UC2 bug this method exists to fix).
-                _logger.EditDispositionReconciliationMissed(turnIndex);
-            }
+            // A decision changed before the model heard of it replaces the earlier one.
+            _untoldDecisions.RemoveAll(decision => decision.TurnIndex == turnIndex);
+            _untoldDecisions.Add((turnIndex, disposition));
         }
 
         _logger.EditDispositionRecorded(turnIndex, disposition);
@@ -387,49 +349,49 @@ public sealed class ScriptChatSession
         {
             _turns.Clear();
             _turnBaselines.Clear();
-            _turnProposalResults.Clear();
+            _untoldDecisions.Clear();
         }
 
         _symbolsLookedUp.Clear();
         _capturedProposal = null;
-        _capturedProposalCallId = null;
         _capturedPatchProposal = null;
-        _capturedPatchProposalCallId = null;
         _currentScript = string.Empty;
     }
 
     /// <summary>Appends a turn and the script it was sent against, keeping the two in step.</summary>
-    private void AddTurn(ChatTurn turn, string baselineScript, FunctionResultContent? proposalResultContent = null)
+    private void AddTurn(ChatTurn turn, string baselineScript)
     {
         lock (_turnsLock)
         {
             _turns.Add(turn);
             _turnBaselines.Add(baselineScript);
-            _turnProposalResults.Add(proposalResultContent);
         }
     }
 
     /// <summary>
-    /// Finds the tool-result content matching <paramref name="callId"/>, so
-    /// <see cref="SetEditDisposition"/> can rewrite it later.
+    /// Describes the decisions the model has not been told about, and marks them as told.
     /// </summary>
-    /// <param name="messages">The turn's response messages, including any tool call/result pairs.</param>
-    /// <param name="callId">
-    /// The <c>CallId</c> captured at the moment <c>propose_script_edit</c>
-    /// was called, or <see langword="null"/> if that capture failed for some reason — in which case
-    /// this returns <see langword="null"/> too rather than guessing.
-    /// </param>
-    private static FunctionResultContent? FindProposalResultContent(IEnumerable<ChatMessage> messages, string? callId)
+    /// <returns>One line per decision, or an empty string when there are none.</returns>
+    private string TakeUntoldDecisions()
     {
-        if (callId is null)
+        var text = new StringBuilder();
+
+        lock (_turnsLock)
         {
-            return null;
+            foreach (var (turnIndex, disposition) in _untoldDecisions)
+            {
+                var outcome = disposition == EditDisposition.Accepted
+                    ? "accepted the edit you proposed ({0}). It has been applied to the script."
+                    : "rejected the edit you proposed ({0}). It was not applied.";
+
+                text.Append("The user ")
+                    .AppendLine(outcome.Replace("{0}", _turns[turnIndex].EditSummary, StringComparison.Ordinal));
+            }
+
+            _untoldDecisions.Clear();
         }
 
-        return messages
-            .SelectMany(m => m.Contents)
-            .OfType<FunctionResultContent>()
-            .FirstOrDefault(result => result.CallId == callId);
+        return text.Length == 0 ? string.Empty : text.AppendLine().ToString();
     }
 
     private string BuildSystemPrompt()
@@ -486,10 +448,10 @@ public sealed class ScriptChatSession
         return result;
     }
 
-    private static string BuildUserTurn(string userMessage, string currentScript)
+    private static string BuildUserTurn(string userMessage, string currentScript, string decisions)
     {
         return $"""
-            The script currently open in the editor:
+            {decisions}The script currently open in the editor:
 
             ```csharp
             {currentScript}
@@ -509,6 +471,12 @@ public sealed class ScriptChatSession
         string? containingType = null,
         CancellationToken cancellationToken = default)
     {
+        // The model writes the arguments, so the name can be missing whatever the signature says.
+        if (string.IsNullOrWhiteSpace(symbolName))
+        {
+            return new LookupSymbolResponse(Found: false, Message: "No symbol name was given.");
+        }
+
         _symbolsLookedUp.Add(containingType is null ? symbolName : $"{containingType}.{symbolName}");
         _logger.SymbolLookupRequested(symbolName.Length, containingType is not null);
 
@@ -549,12 +517,8 @@ public sealed class ScriptChatSession
     {
         _logger.EditProposed(newScript.Length, summary.Length, _capturedProposal is not null);
 
-        // Last call wins if the model proposes twice; the prompt asks for at most one. Capturing
-        // CallId here — the one place that genuinely knows it — means FindProposalResultContent
-        // only ever has to look up a known ID, rather than independently re-deriving "which call
-        // was last" by re-scanning response.Messages after the fact.
+        // Last call wins if the model proposes twice; the prompt asks for at most one.
         _capturedProposal = new ScriptEditProposal(newScript, summary);
-        _capturedProposalCallId = FunctionInvokingChatClient.CurrentContext?.CallContent.CallId;
 
         return "Proposal recorded and shown to the user as a diff. It is not applied until they accept it.";
     }
@@ -591,7 +555,6 @@ public sealed class ScriptChatSession
         _logger.PatchProposed(hunks.Count, summary.Length, _capturedPatchProposal is not null);
 
         _capturedPatchProposal = new ScriptPatchProposal(hunks, summary);
-        _capturedPatchProposalCallId = FunctionInvokingChatClient.CurrentContext?.CallContent.CallId;
 
         return "Proposal recorded and shown to the user as a diff. It is not applied until they accept it.";
     }
