@@ -75,9 +75,44 @@ public sealed class TestHostTests
         return Task.CompletedTask;
     });
 
-    private static TestHostWindow Show(CapturingLoggerProvider logs, DemoConversation demo, IApiKeyStore? keyStore = null)
+    [TestMethod]
+    public Task ProviderApplied_IsRememberedNextTime() => Ui.RunAsync(() =>
     {
-        var window = new TestHostWindow(logs, logFilePath: null, keyStore, demo);
+        var directory = Directory.CreateTempSubdirectory("scriptchat-");
+        try
+        {
+            using var logs = new CapturingLoggerProvider();
+            var choice = new ProviderChoiceFile(Path.Combine(directory.FullName, "provider.txt"));
+            var store = new FakeApiKeyStore { [ScriptChatProvider.OpenAI] = "zebra-key" };
+            var first = Show(logs, DemoConversation.None, store, choice);
+            var settings = first.All<ScriptChatSettingsPanel>().Single();
+            settings.Find<ComboBox>("_providerComboBox").SelectedItem = ScriptChatProvider.OpenAI;
+            Ui.Settle();
+            first.Click(settings.Find<Button>("_applyButton"));
+            first.Close();
+
+            var second = Show(logs, DemoConversation.None, store, choice);
+
+            second.All<ScriptChatSettingsPanel>().Single().SelectedProvider.Should().Be(ScriptChatProvider.OpenAI);
+            second.All<ScriptChatPanel>().Single().IsReady.Should().BeTrue();
+            File.ReadAllText(Path.Combine(directory.FullName, "provider.txt")).Should().NotContain("zebra");
+            second.Close();
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+
+        return Task.CompletedTask;
+    });
+
+    private static TestHostWindow Show(
+        CapturingLoggerProvider logs,
+        DemoConversation demo,
+        IApiKeyStore? keyStore = null,
+        ProviderChoiceFile? choice = null)
+    {
+        var window = new TestHostWindow(logs, logFilePath: null, keyStore, demo, choice);
         window.Show();
         Ui.Settle();
         return window;

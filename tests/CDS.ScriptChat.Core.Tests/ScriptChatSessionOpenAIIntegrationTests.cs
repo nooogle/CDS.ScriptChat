@@ -11,21 +11,15 @@ using OpenAI;
 namespace CDS.ScriptChat.Core.Tests;
 
 /// <summary>
-/// Exercises <see cref="ScriptChatSession"/>'s UC2 disposition reconciliation through the same
+/// Exercises <see cref="ScriptChatSession"/>'s handling of an accepted edit (UC2) through the same
 /// pipeline production code actually uses — a real OpenAI SDK client wrapped with
 /// <c>UseFunctionInvocation</c> by <see cref="ScriptChatSession"/> itself — instead of the
 /// hand-rolled <see cref="FakeChatClient"/> used everywhere else.
 /// </summary>
 /// <remarks>
-/// <see cref="ScriptChatSessionTests"/> already proves the reconciliation logic is correct
-/// against <see cref="FakeChatClient"/>, which constructs <see cref="FunctionCallContent"/> and
-/// lets the real function-invocation machinery mint a matching <see cref="FunctionResultContent"/>
-/// entirely in memory — it never touches JSON. What it cannot prove is whether the OpenAI
-/// adapter's own wire-format round trip (parsing a real <c>tool_calls[].id</c> out of a response,
-/// then serialising that same id back as <c>tool_call_id</c> on the follow-up request) actually
-/// lines up with the <c>CallId</c> <see cref="ScriptChatSession"/> captures via
-/// <c>FunctionInvokingChatClient.CurrentContext</c> at the moment <c>propose_script_edit</c> is
-/// called. This class is that proof, still without a real network call or API key (D3).
+/// <see cref="ScriptChatSessionTests"/> proves the same against <see cref="FakeChatClient"/>, which
+/// never touches JSON. This class shows that the decision survives the OpenAI adapter's own wire
+/// format, still without a real network call or API key (D3).
 /// </remarks>
 [TestClass]
 [TestCategory("Session")]
@@ -79,7 +73,7 @@ public sealed class ScriptChatSessionOpenAIIntegrationTests
         """;
 
     [TestMethod]
-    public async Task SetEditDisposition_Accepted_RewritesTheRealOpenAIToolResultForTheNextTurn()
+    public async Task SetEditDisposition_Accepted_ReachesOpenAIInTheNextUserMessage()
     {
         var handler = new RecordingHttpMessageHandler(
             ProposeToolCallResponse,
@@ -104,14 +98,14 @@ public sealed class ScriptChatSessionOpenAIIntegrationTests
         await session.SendAsync("Thanks", "var x = 2;");
 
         // Request 0: initial "Set x to 2" call. Request 1: the follow-up after the function
-        // invocation client appends the tool result. Request 2: the "Thanks" turn — this is the
-        // one that should carry the rewritten tool-result text.
-        var lastRequest = JsonDocument.Parse(handler.RequestBodies[2]);
-        var toolMessages = lastRequest.RootElement.GetProperty("messages")
-            .EnumerateArray()
-            .Where(m => m.GetProperty("role").GetString() == "tool")
-            .Select(m => m.GetProperty("content").GetString());
+        // invocation client appends the tool result. Request 2: the "Thanks" turn, which should
+        // carry the decision and leave the tool result as it was sent.
+        using var lastRequest = JsonDocument.Parse(handler.RequestBodies[2]);
+        var messages = lastRequest.RootElement.GetProperty("messages").EnumerateArray().ToList();
 
-        toolMessages.Should().ContainSingle(text => text!.Contains("accepted", StringComparison.OrdinalIgnoreCase));
+        messages[^1].GetProperty("role").GetString().Should().Be("user");
+        messages[^1].GetRawText().Should().Contain("The user accepted the edit you proposed (Bump x).");
+        messages.Should().ContainSingle(m => m.GetProperty("role").GetString() == "tool")
+            .Which.GetRawText().Should().Contain("not applied until they accept it");
     }
 }

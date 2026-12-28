@@ -9,7 +9,7 @@
 		<!-- Package -->
 		<IsPackable>true</IsPackable>
 		<Title>CDS ScriptChat Core</Title>
-		<Description>Provider-agnostic conversation engine for the CDS.ScriptChat script+chat panel. Built on Microsoft.Extensions.AI IChatClient, with Roslyn-backed symbol lookup so the assistant answers from your real API rather than recall. No WinForms dependency.</Description>
+		<Description>Provider-agnostic conversation engine for the CDS.ScriptChat script+chat panel. Built on Microsoft.Extensions.AI IChatClient, with Roslyn-backed symbol lookup so the assistant answers from your real API rather than recall. No UI framework dependency.</Description>
 		<PackageTags>ai;chat;scripting;roslyn;claude;openai;llm</PackageTags>
 		<PackageReadmeFile>readme.md</PackageReadmeFile>
 		<PackageIcon>icon.png</PackageIcon>

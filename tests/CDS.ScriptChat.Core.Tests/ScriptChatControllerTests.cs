@@ -13,6 +13,7 @@ public sealed class ScriptChatControllerTests
 {
     private const string OriginalScript = "var x = 1;";
     private const string ProposedScript = "var x = 2;";
+    private const string WaitingStatus = "Accept or reject the edit to continue.";
 
     [TestMethod]
     public void NewController_IsNotConfiguredAndCannotSend()
@@ -213,6 +214,7 @@ public sealed class ScriptChatControllerTests
 
         controller.CanDecide.Should().BeTrue();
         controller.CanSend.Should().BeFalse();
+        controller.StatusText.Should().Be(WaitingStatus);
         var entry = controller.Transcript[^1];
         entry.Caption.Should().Be("Assistant · proposed an edit — Bump x");
         entry.DiffBlocks.Should().ContainSingle().Which.Should().Equal(
@@ -361,6 +363,43 @@ public sealed class ScriptChatControllerTests
         controller.Transcript.Should().HaveCount(2);
         controller.CanDecide.Should().BeTrue();
         controller.CanSend.Should().BeFalse();
+        controller.StatusText.Should().Be(WaitingStatus);
+    }
+
+    [TestMethod]
+    public async Task AttachSession_AwayFromAPendingProposal_IsReadyAgain()
+    {
+        using var controller = CreateController(ProposeEdit(), FakeChatClient.Text("Done."));
+        await SendAsync(controller, "Set x to 2");
+
+        controller.AttachSession(new ScriptChatSession(new FakeChatClient()));
+
+        controller.StatusText.Should().Be("Ready.");
+    }
+
+    [TestMethod]
+    public async Task ScriptTextProvider_SetWithAProposalPending_SaysItIsWaiting()
+    {
+        var session = new ScriptChatSession(new FakeChatClient(ProposeEdit(), FakeChatClient.Text("Done.")));
+        await session.SendAsync("Set x to 2", OriginalScript);
+        using var controller = new ScriptChatController();
+        controller.AttachSession(session);
+
+        controller.ScriptTextProvider = () => OriginalScript;
+
+        controller.StatusText.Should().Be(WaitingStatus);
+    }
+
+    [TestMethod]
+    public async Task ClearTranscript_WithAProposalPending_IsReadyAgain()
+    {
+        using var controller = CreateController(ProposeEdit(), FakeChatClient.Text("Done."));
+        await SendAsync(controller, "Set x to 2");
+
+        controller.ClearTranscript();
+
+        controller.CanSend.Should().BeTrue();
+        controller.StatusText.Should().Be("Ready.");
     }
 
     [TestMethod]
@@ -407,6 +446,37 @@ public sealed class ScriptChatControllerTests
         logs.Entries.Should().NotBeEmpty();
         logs.Entries.Should().NotContain(entry => entry.ToString().Contains("secret"));
         controller.Transcript[^1].ToString().Should().NotContain("secret");
+    }
+
+    [TestMethod]
+    public async Task Logging_HostSetterThrows_LogsItsTypeButNotItsMessage()
+    {
+        using var logs = new CapturingLoggerProvider();
+        using var controller = CreateController(ProposeEdit(), FakeChatClient.Text("Done."));
+        controller.LoggerFactory = logs;
+        controller.ScriptTextSetter = script => throw new InvalidOperationException($"cannot parse {script}");
+        await SendAsync(controller, "Set x to 2");
+
+        controller.AcceptEdit();
+
+        logs.Entries.Single(e => e.EventId.Name == "EditApplyFailed").Message.Should().Contain("ErrorType=InvalidOperationException");
+        logs.Entries.Should().NotContain(e => e.ToString().Contains(ProposedScript));
+    }
+
+    [TestMethod]
+    public void Logging_Unavailable_LogsTheLengthOfTheReasonOnly()
+    {
+        using var logs = new CapturingLoggerProvider();
+        using var controller = new ScriptChatController { LoggerFactory = logs };
+
+        controller.SetUnavailable("zebra");
+        controller.Configure(MakeOptions("a-key") with { Provider = ScriptChatProvider.Grok }, sessionOptions: null);
+
+        logs.Entries.First(e => e.EventId.Name == "PanelUnavailable").Message.Should().Contain("ReasonLength=5");
+        logs.Entries.Should().NotContain(e => e.ToString().Contains("zebra"));
+        var failure = logs.Entries.Single(e => e.EventId.Name == "PanelConfigurationFailed");
+        failure.Message.Should().Contain("ErrorType=NotSupportedException");
+        failure.Exception.Should().BeNull();
     }
 
     private static List<string?> RecordChanges(ScriptChatController controller)

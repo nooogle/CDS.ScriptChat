@@ -6,14 +6,11 @@ namespace CDS.ScriptChat.Core;
 /// </summary>
 public static class ScriptChatModels
 {
-    /// <summary>The default Claude model.</summary>
-    public const string ClaudeDefault = "claude-opus-5-5";
-
     private static readonly string[] s_claudeModels =
     [
-        "claude-opus-5-5",
+        "claude-opus-5-6",
         "claude-fable-5-2",
-        "claude-sonnet-5-5",
+        "claude-sonnet-5-6",
         "claude-haiku-5-5",
     ];
 
@@ -28,6 +25,14 @@ public static class ScriptChatModels
     [
         "grok-4.7",
     ];
+
+    /// <summary>Gets the default Claude model.</summary>
+    /// <remarks>
+    /// A property rather than a constant, which would be compiled into the calling app and stay
+    /// there when this library is updated. The current default, Opus 5.6, needs an API
+    /// organisation with 30-day data retention; one with zero data retention gets a 400.
+    /// </remarks>
+    public static string ClaudeDefault => s_claudeModels[0];
 
     /// <summary>
     /// Gets the suggested model IDs for a provider, default first.

@@ -33,10 +33,11 @@ public partial class MainWindow : Window
     private readonly ILogger _logger;
     private readonly string? _logFilePath;
     private readonly DemoConversation _demo;
+    private readonly ProviderChoiceFile? _choice;
 
     /// <summary>Initialises a new instance of the <see cref="MainWindow"/> class, for the XAML previewer.</summary>
     public MainWindow()
-        : this(NullLoggerFactory.Instance, logFilePath: null, keyStore: null, DemoConversation.None)
+        : this(NullLoggerFactory.Instance, logFilePath: null, keyStore: null, DemoConversation.None, choice: null)
     {
     }
 
@@ -47,8 +48,14 @@ public partial class MainWindow : Window
     /// Where API keys are kept, or <see langword="null"/> to keep one in memory only.
     /// </param>
     /// <param name="demo">The canned conversation to start with.</param>
+    /// <param name="choice">Remembers the provider and model, or <see langword="null"/> not to.</param>
     /// <exception cref="ArgumentNullException"><paramref name="loggerFactory"/> is <see langword="null"/>.</exception>
-    public MainWindow(ILoggerFactory loggerFactory, string? logFilePath, IApiKeyStore? keyStore, DemoConversation demo)
+    internal MainWindow(
+        ILoggerFactory loggerFactory,
+        string? logFilePath,
+        IApiKeyStore? keyStore,
+        DemoConversation demo,
+        ProviderChoiceFile? choice)
     {
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
@@ -56,6 +63,7 @@ public partial class MainWindow : Window
         _logger = loggerFactory.CreateLogger<MainWindow>();
         _logFilePath = logFilePath;
         _demo = demo;
+        _choice = choice;
 
         InitializeComponent();
 
@@ -73,6 +81,13 @@ public partial class MainWindow : Window
         // The logger first, so that loading the stored key is logged too.
         _settingsPanel.LoggerFactory = loggerFactory;
         _settingsPanel.ConfigurationApplied += OnConfigurationApplied;
+
+        // Before the key store, so that only the key for this provider is read.
+        if (choice?.Load() is { } preference)
+        {
+            _settingsPanel.ShowApplied(preference);
+        }
+
         _settingsPanel.KeyStore = keyStore;
 
         // A key saved by an earlier run is used straight away, as ScriptChatHostPanel would.
@@ -111,7 +126,11 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    private void OnConfigurationApplied(object? sender, ScriptChatConfigurationEventArgs e) => ConfigureChat(e.ClientOptions);
+    private void OnConfigurationApplied(object? sender, ScriptChatConfigurationEventArgs e)
+    {
+        _choice?.Save(e.ClientOptions);
+        ConfigureChat(e.ClientOptions);
+    }
 
     private void ConfigureChat(ScriptChatClientOptions clientOptions)
     {

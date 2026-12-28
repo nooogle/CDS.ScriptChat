@@ -84,6 +84,39 @@ public sealed class ScriptChatSessionLoggingTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task SendAsync_ModelCallsLookupSymbol_NeverRecordsTheNames(bool found)
+    {
+        // The model can ask about a name out of the user's script.
+        var capture = new CapturingLoggerProvider();
+        var symbols = new Dictionary<string, SymbolLookupResult>();
+        if (found)
+        {
+            symbols["ZebraMethod"] = new() { Signature = "void ZebraMethod()", Namespace = "ZebraSpace" };
+        }
+
+        var session = NewSession(capture, new StubSymbolLookupProvider(symbols), LookUpZebra(), FakeChatClient.Text("Done."));
+
+        await session.SendAsync("Tell me", SampleScript);
+
+        capture.Entries.Should().Contain(e => e.EventId.Name == (found ? "SymbolLookupResolved" : "SymbolLookupNotFound"));
+        capture.Entries.Should().NotContain(e => e.ToString().Contains("Zebra"));
+    }
+
+    [TestMethod]
+    public async Task SendAsync_HostSymbolLookupThrows_RecordsTheFailureWithoutItsMessage()
+    {
+        var capture = new CapturingLoggerProvider();
+        var session = NewSession(capture, new ThrowingSymbolLookupProvider(), LookUpZebra(), FakeChatClient.Text("Done."));
+
+        await session.SendAsync("Tell me", SampleScript);
+
+        capture.Entries.Should().Contain(e => e.Level == LogLevel.Error);
+        capture.Entries.Should().NotContain(e => e.ToString().Contains("Zebra"));
+    }
+
+    [TestMethod]
     public async Task SendAsync_ModelProposesAnEdit_RecordsTheProposalLengthWithoutTheScriptAtAnyLevel()
     {
         // Captures everything, including Trace — there is no level at which the proposed script
@@ -212,6 +245,10 @@ public sealed class ScriptChatSessionLoggingTests
         capture.Entries.Should().Contain(e => e.EventId.Name == "SessionReset");
     }
 
+    private static ChatResponse LookUpZebra() => FakeChatClient.ToolCall(
+        "lookup_symbol",
+        new Dictionary<string, object?> { ["symbolName"] = "ZebraMethod", ["containingType"] = "ZebraType" });
+
     private static ScriptChatSession NewSession(CapturingLoggerProvider capture, params ChatResponse[] responses)
     {
         return NewSession(capture, NullSymbolLookupProvider.Instance, responses);
@@ -229,5 +266,11 @@ public sealed class ScriptChatSessionLoggingTests
                 SymbolLookup = symbolLookup,
                 LoggerFactory = capture,
             });
+    }
+
+    private sealed class ThrowingSymbolLookupProvider : ISymbolLookupProvider
+    {
+        public Task<SymbolLookupResult?> LookupAsync(string symbolName, string? containingType, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException($"No {containingType}.{symbolName} here.");
     }
 }

@@ -30,6 +30,7 @@ namespace CDS.ScriptChat.Core;
 public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
 {
     private const string NoScriptSourceStatus = "No script source configured.";
+    private const string AwaitingDecisionStatus = "Accept or reject the edit to continue.";
 
     private readonly ObservableCollection<ChatTranscriptEntry> _transcript = [];
     private readonly PromptRecall _recall = new();
@@ -86,7 +87,7 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
 
             if (IsReady && StatusText == NoScriptSourceStatus)
             {
-                StatusText = ReadyStatusText;
+                StatusText = IdleStatusText;
             }
 
             RaiseStateChanged();
@@ -129,7 +130,8 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     /// </summary>
     /// <remarks>
     /// <see cref="Configure"/> sets this to <c>Ready · {provider} · {model}</c>, so the provider
-    /// stays on screen after a turn finishes or another conversation is attached.
+    /// stays on screen after a turn finishes or another conversation is attached. While an edit is
+    /// waiting to be accepted or rejected, the status line says so instead.
     /// </remarks>
     public string? ReadyStatus { get; set; }
 
@@ -172,7 +174,8 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     /// <summary>Gets a value indicating whether a proposed edit is waiting to be accepted or rejected.</summary>
     public bool CanDecide => _pendingTurnIndex is not null;
 
-    private string ReadyStatusText => ReadyStatus ?? "Ready.";
+    /// <summary>What the status line says when nothing is happening.</summary>
+    private string IdleStatusText => _pendingTurnIndex is null ? ReadyStatus ?? "Ready." : AwaitingDecisionStatus;
 
     /// <summary>
     /// Builds a client and a fresh session from a provider configuration, and attaches it.
@@ -208,7 +211,7 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
         }
         catch (Exception ex)
         {
-            _logger.PanelConfigurationFailed(ex, clientOptions.Provider);
+            _logger.PanelConfigurationFailed(clientOptions.Provider, ex.GetType().Name, ex.HResult);
             SetUnavailable(ex.Message);
             return;
         }
@@ -243,7 +246,8 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
         _session = session;
 
         InputText = _recall.Abandon(InputText);
-        ClearTranscript();
+        _transcript.Clear();
+        _pendingTurnIndex = null;
 
         if (session is null)
         {
@@ -252,8 +256,6 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
         }
         else
         {
-            StatusText = ScriptTextProvider is null ? NoScriptSourceStatus : ReadyStatusText;
-
             var turns = session.Turns;
             for (var i = 0; i < turns.Count; i++)
             {
@@ -267,6 +269,8 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
                     _pendingTurnIndex = i;
                 }
             }
+
+            StatusText = ScriptTextProvider is null ? NoScriptSourceStatus : IdleStatusText;
 
             _logger.SessionAttached(
                 turns.Count,
@@ -289,7 +293,7 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
         ReadyStatus = null;
         AttachSession(null);
         StatusText = reason;
-        _logger.PanelUnavailable(reason);
+        _logger.PanelUnavailable(reason?.Length ?? 0);
     }
 
     /// <summary>Removes every entry from the transcript, leaving the conversation itself alone.</summary>
@@ -297,6 +301,12 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
     {
         _transcript.Clear();
         _pendingTurnIndex = null;
+
+        if (StatusText == AwaitingDecisionStatus)
+        {
+            StatusText = IdleStatusText;
+        }
+
         RaiseStateChanged();
     }
 
@@ -401,7 +411,7 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
             }
 
             ShowReply(session, script);
-            StatusText = ReadyStatusText;
+            StatusText = IdleStatusText;
         }
         catch (Exception ex)
         {
@@ -484,7 +494,7 @@ public sealed class ScriptChatController : INotifyPropertyChanged, IDisposable
             // The patch no longer applied, or the host's setter failed — either way the buffer
             // is in an unknown or unchanged state, so leave the proposal pending rather than
             // marking it accepted.
-            _logger.EditApplyFailed(ex, index);
+            _logger.EditApplyFailed(index, ex.GetType().Name, ex.HResult);
             StatusText = $"Could not apply the edit: {ex.Message}";
             return;
         }

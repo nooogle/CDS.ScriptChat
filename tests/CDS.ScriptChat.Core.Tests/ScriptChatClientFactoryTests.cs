@@ -107,6 +107,6 @@ public sealed class ScriptChatClientFactoryTests
     public void DefaultForProvider_Claude_IsOpus()
     {
         ScriptChatModels.DefaultForProvider(ScriptChatProvider.Claude)
-            .Should().Be("claude-opus-5-5");
+            .Should().Be("claude-opus-5-6");
     }
 }

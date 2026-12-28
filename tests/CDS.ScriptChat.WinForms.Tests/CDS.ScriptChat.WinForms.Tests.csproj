@@ -25,6 +25,7 @@
 		<!-- The adoption sample is the acceptance test for the easy path: if what it wires up
 		     stops producing a usable orientation and lookup, the quickstart is broken. -->
 		<ProjectReference Include="..\..\samples\CDS.ScriptChat.SampleApp\CDS.ScriptChat.SampleApp.csproj" />
+		<ProjectReference Include="..\..\samples\CDS.ScriptChat.TestHost\CDS.ScriptChat.TestHost.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -40,7 +41,6 @@
 		     sample: silently malformed rows would make the log misleading rather than absent. Linked
 		     rather than referenced, because referencing the TestHost also copies its
 		     scriptchat.context.md here, where it collides with the SampleApp's. -->
-		<Compile Include="..\..\samples\CDS.ScriptChat.TestHost\Logging\*.cs" Link="TestHostLogging\%(Filename)%(Extension)" />
 	</ItemGroup>
 
 </Project>

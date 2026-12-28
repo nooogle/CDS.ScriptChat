@@ -2,18 +2,29 @@
 
 A drop-in Avalonia script+chat panel: the user talks to an LLM about the C#
 script they are editing, and the assistant can propose edits to it. Runs on
-Windows and macOS, with the Fluent and Fluent2 themes, light and dark.
+Windows and macOS, with the Fluent and Fluent2 themes, light and dark. Needs
+.NET 10 and Avalonia 12.2.2 or later.
+
+```
+dotnet add package CDS.ScriptChat.Avalonia
+```
 
 ```xml
 <Window xmlns:chat="using:CDS.ScriptChat.Avalonia" ...>
-  <chat:ScriptChatHostPanel x:Name="ChatPanel" />
+  <Grid ColumnDefinitions="*,400">
+    <TextBox x:Name="Editor" AcceptsReturn="True" />    <!-- or any script editor -->
+    <chat:ScriptChatHostPanel x:Name="ChatPanel" Grid.Column="1" />
+  </Grid>
 </Window>
 ```
+
+In the window's constructor, where `ScriptGlobals` is the type your scripts are
+written against:
 
 ```csharp
 ChatPanel.AddScript(
     name: "Processing",
-    read: () => Editor.Text,
+    read: () => Editor.Text ?? "",
     write: script => Editor.Text = script,
     api: typeof(ScriptGlobals));
 
@@ -32,7 +43,9 @@ ChatPanel.UseStoredKey("MyApp");    // settings window, and the key where it can
   window does not do that, because switching tabs removes it too.
 
 > Set `<GenerateDocumentationFile>true</GenerateDocumentationFile>` in your app,
-> or `lookup_symbol` returns correct signatures with no documentation.
+> or `lookup_symbol` returns correct signatures with no documentation. Add
+> `<NoWarn>$(NoWarn);CS1591</NoWarn>` if you do not want a warning for every
+> undocumented member.
 
 There is a complete example in
 [`samples/CDS.ScriptChat.Avalonia.SampleApp`](https://github.com/nooogle/CDS.ScriptChat/tree/master/samples/CDS.ScriptChat.Avalonia.SampleApp).
@@ -50,8 +63,9 @@ trusts a saved key to the app that saved it, going by its code signature. Withou
 a stable one, an updated app can be asked for permission to use the key, and
 `UseStoredKey` blocks until the user answers. If they refuse, the chat stays off
 until they enter the key again in the settings. Opening the settings can ask once
-more, but the prompts stop once the new key is applied. An app started as `dotnet MyApp.dll` shares its signature, and so its keys, with
-everything else started that way.
+more, but the prompts stop once the new key is applied. An app started as
+`dotnet MyApp.dll` shares its signature, and so its keys, with everything else
+started that way.
 
 The provider and model are remembered on every platform. To keep the key for
 longer on Linux, or somewhere else on any platform, supply your own store:

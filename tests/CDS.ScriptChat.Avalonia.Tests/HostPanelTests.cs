@@ -422,13 +422,14 @@ public sealed class HostPanelTests
     });
 
     [TestMethod]
-    public Task Settings_AfterRestoringThrew_StillOpen() => Ui.RunAsync(() =>
+    public Task Settings_AfterTheStoreThrew_StillOpen() => Ui.RunAsync(() =>
     {
         using var panel = new ScriptChatHostPanel();
         var window = Ui.Show(panel);
         var store = new FakeApiKeyStore { LoadThrows = new NotSupportedException("no store here") };
 
-        ((Action)(() => panel.UseStoredKey(store, () => null, _ => { }))).Should().Throw<NotSupportedException>();
+        panel.UseStoredKey(store, () => null, _ => { });
+        Status(panel).Should().StartWith("The stored API key could not be read.");
 
         var settings = OpenSettings(window, panel);
         settings.Settings.Find<TextBlock>("_statusText").Text.Should().Be("Could not read the stored key. Enter it again.");

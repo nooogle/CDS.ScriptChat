@@ -5,6 +5,8 @@
             "label": "build-avalonia-sampleapp",
             "type": "process",
             "command": "dotnet",
+            // Homebrew's plain "dotnet" can be a newer version, which global.json refuses.
+            "osx": { "command": "/opt/homebrew/opt/dotnet@10/bin/dotnet" },
             "args": [
                 "build",
                 "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.SampleApp/CDS.ScriptChat.Avalonia.SampleApp.csproj",
@@ -17,6 +19,8 @@
             "label": "build-avalonia-testhost",
             "type": "process",
             "command": "dotnet",
+            // Homebrew's plain "dotnet" can be a newer version, which global.json refuses.
+            "osx": { "command": "/opt/homebrew/opt/dotnet@10/bin/dotnet" },
             "args": [
                 "build",
                 "${workspaceFolder}/samples/CDS.ScriptChat.Avalonia.TestHost/CDS.ScriptChat.Avalonia.TestHost.csproj",
@@ -29,6 +33,7 @@
             "label": "build-sampleapp",
             "type": "process",
             "command": "dotnet",
+            "osx": { "command": "/opt/homebrew/opt/dotnet@10/bin/dotnet" },
             "args": [
                 "build",
                 "${workspaceFolder}/samples/CDS.ScriptChat.SampleApp/CDS.ScriptChat.SampleApp.csproj",
@@ -41,6 +46,7 @@
             "label": "build-testhost",
             "type": "process",
             "command": "dotnet",
+            "osx": { "command": "/opt/homebrew/opt/dotnet@10/bin/dotnet" },
             "args": [
                 "build",
                 "${workspaceFolder}/samples/CDS.ScriptChat.TestHost/CDS.ScriptChat.TestHost.csproj",

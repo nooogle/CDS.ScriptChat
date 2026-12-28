@@ -42,7 +42,7 @@ conversation engine and the behaviour behind these panels.
 
 MIT licensed.
 
-Full docs, a screenshot, and the design record: [GitHub repo](https://github.com/nooogle/CDS.ScriptChat).
+Full docs, screenshots, and the design record: [GitHub repo](https://github.com/nooogle/CDS.ScriptChat).
 
 ## Credits
 

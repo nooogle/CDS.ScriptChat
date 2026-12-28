@@ -1,3 +1,4 @@
+using CDS.ScriptChat.Core;
 using CDS.ScriptChat.TestHost.Logging;
 
 using Microsoft.Extensions.Logging;
@@ -42,7 +43,13 @@ internal static class Program
         var markdownDemo = Array.IndexOf(args, "--demo=markdown") >= 0;
         var patchDemo = !markdownDemo && Array.IndexOf(args, "--demo=patch") >= 0;
 
-        var mainForm = new MainForm(loggerFactory, csvProvider.FilePath, useStoredKeys: !markdownDemo && !patchDemo);
+        // A demo neither reads the user's saved key nor changes what is remembered.
+        var isDemo = markdownDemo || patchDemo;
+        var mainForm = new MainForm(
+            loggerFactory,
+            csvProvider.FilePath,
+            isDemo ? null : DpapiApiKeyStore.ForApplication(ApplicationName, loggerFactory.CreateLogger<DpapiApiKeyStore>()),
+            isDemo ? null : ProviderChoiceFile.ForApplication(ApplicationName));
 
         if (markdownDemo)
         {

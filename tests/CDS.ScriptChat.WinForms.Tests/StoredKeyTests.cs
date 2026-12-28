@@ -146,15 +146,15 @@ public sealed class StoredKeyTests
     }
 
     [TestMethod]
-    public void UseStoredKey_RestoringThrows_StillOpensTheSettingsOnRequest()
+    public void UseStoredKey_StoreThrows_StillOpensTheSettingsOnRequest()
     {
         using var panel = new ScriptChatHostPanel();
         panel.SetTargets(MakeTarget());
         var store = new FakeApiKeyStore { LoadThrows = new NotSupportedException("no store here") };
 
-        var act = () => panel.UseStoredKey(store, () => null, _ => { });
+        panel.UseStoredKey(store, () => null, _ => { });
 
-        act.Should().Throw<NotSupportedException>();
+        FindStatus(panel).Text.Should().StartWith("The stored API key could not be read.");
         HasSettingsHandler(panel).Should().BeTrue("the user needs the settings to recover");
     }
 

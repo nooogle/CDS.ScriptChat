@@ -47,7 +47,7 @@
             "stopAtEntry": false
         },
         {
-            "name": "Debug SampleApp",
+            "name": "Debug WinForms SampleApp (Windows only)",
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "build-sampleapp",
@@ -58,7 +58,7 @@
             "stopAtEntry": false
         },
         {
-            "name": "Debug TestHost",
+            "name": "Debug WinForms TestHost (Windows only)",
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "build-testhost",
@@ -69,7 +69,7 @@
             "stopAtEntry": false
         },
         {
-            "name": "Debug TestHost (Markdown demo)",
+            "name": "Debug WinForms TestHost (Markdown demo, Windows only)",
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "build-testhost",

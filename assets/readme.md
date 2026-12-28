@@ -2,13 +2,12 @@
 
 ## icon.png
 
-The NuGet package icon for both `CDS.ScriptChat.Core` and
-`CDS.ScriptChat.WinForms`. 256×256 PNG, referenced from each `src` project via
+The NuGet package icon for all three packages. 256×256 PNG, referenced from each `src` project via
 `PackageIcon` — do not duplicate it per project.
 
 **Attribution is required by the Flaticon free licence** and must appear wherever
-the icon is used. It is currently carried in both package readmes; add it to the
-root `README.md` too if the icon ends up shown there.
+the icon is used. It is carried in the three package readmes and
+the root `README.md`.
 
 Markdown form (used in the readmes — nuget.org sanitises raw HTML):
 
@@ -23,6 +22,14 @@ Original HTML form as supplied by Flaticon:
 ```
 
 If the icon is ever replaced, remove the attribution along with it.
+
+## screenshot-avalonia.png
+
+The Avalonia sample app (`samples/CDS.ScriptChat.Avalonia.SampleApp`) with an
+edit waiting for a decision, used in the root `README.md`. Drawn without a real
+window by Avalonia's headless renderer, driving the sample as `SampleAppTests`
+does: two scripted replies, a key store that was empty, 1180×640 at 1.5 scale.
+It holds no key, real conversation or user path.
 
 ## screenshot-diff-review.png
 

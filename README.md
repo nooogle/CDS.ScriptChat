@@ -4,13 +4,14 @@
 [![CodeQL](https://github.com/nooogle/CDS.ScriptChat/actions/workflows/codeql.yml/badge.svg)](https://github.com/nooogle/CDS.ScriptChat/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/nooogle/CDS.ScriptChat/badge)](https://securityscorecards.dev/viewer/?uri=github.com/nooogle/CDS.ScriptChat)
 [![NuGet: CDS.ScriptChat.WinForms](https://img.shields.io/nuget/v/CDS.ScriptChat.WinForms?label=CDS.ScriptChat.WinForms)](https://www.nuget.org/packages/CDS.ScriptChat.WinForms)
+[![NuGet: CDS.ScriptChat.Avalonia](https://img.shields.io/nuget/v/CDS.ScriptChat.Avalonia?label=CDS.ScriptChat.Avalonia)](https://www.nuget.org/packages/CDS.ScriptChat.Avalonia)
 [![NuGet: CDS.ScriptChat.Core](https://img.shields.io/nuget/v/CDS.ScriptChat.Core?label=CDS.ScriptChat.Core)](https://www.nuget.org/packages/CDS.ScriptChat.Core)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
 
-**TL;DR:** A drop-in control for WinForms and, from 2.0, Avalonia on Windows and
-macOS, that lets a user chat with an LLM about a C# script they're editing. The assistant answers questions and proposes
-edits; edits always show up as a reviewable diff and never touch the buffer
+**TL;DR:** A drop-in control for WinForms, and for Avalonia on Windows and
+macOS, that lets a user chat with an LLM about a C# script they're editing. The
+assistant answers questions and proposes edits; edits always show up as a reviewable diff and never touch the buffer
 until the user clicks Accept. **Two calls to adopt it** — point it at your
 script and name the type your scripts are written against, and it answers
 questions about *your* API using real signatures and your own XML docs, not the
@@ -27,6 +28,11 @@ BYOK onboarding; `ScriptChatPanel` (the transcript, diff, and input below it)
 is the conversation itself. This host wires both controls by hand to show them
 separately; in an ordinary app `UseStoredKey` puts the settings dialogue behind
 a button for you — see [Quick start](#quick-start).*
+
+![The Avalonia sample app: a C# script editor on the left, and on the right a chat where the assistant has proposed an edit, shown as a diff with the added lines in green. Accept edit and Reject edit are enabled, and the status line says to accept or reject the edit to continue](assets/screenshot-avalonia.png)
+
+*The Avalonia sample app at the same point. The panel is `ScriptChatHostPanel`,
+added with one element and two calls.*
 
 ## Why
 
@@ -82,7 +88,7 @@ ever leans on a UI framework:
 |---|---|
 | [`CDS.ScriptChat.Core`](src/CDS.ScriptChat.Core/readme.md) | The provider-agnostic conversation engine, the panel behaviour every UI shares, key storage, and Roslyn-backed symbol lookup so the assistant answers from your real API. Built on `Microsoft.Extensions.AI.IChatClient`; no WinForms. |
 | [`CDS.ScriptChat.WinForms`](src/CDS.ScriptChat.WinForms/readme.md) | The ready-made WinForms UI: chat panel, settings panel and dialogue. |
-| [`CDS.ScriptChat.Avalonia`](src/CDS.ScriptChat.Avalonia/readme.md) | The ready-made Avalonia UI for Windows and macOS: chat panel, script selector and settings. Coming in 2.0. |
+| [`CDS.ScriptChat.Avalonia`](src/CDS.ScriptChat.Avalonia/readme.md) | The ready-made Avalonia UI for Windows and macOS: chat panel, script selector and settings. |
 
 Each package's own readme (linked above) is what nuget.org shows — kept short
 and focused on that one package. This document is the wider picture: what the
@@ -93,7 +99,7 @@ clean checkout.
 
 ```
 dotnet add package CDS.ScriptChat.WinForms     # Windows
-dotnet add package CDS.ScriptChat.Avalonia     # Windows and macOS, from 2.0
+dotnet add package CDS.ScriptChat.Avalonia     # Windows and macOS
 ```
 
 `CDS.ScriptChat.Core` comes with either — you don't reference it separately unless
@@ -152,7 +158,8 @@ the Designer like anything else. In Avalonia, it is one element:
 <chat:ScriptChatHostPanel x:Name="_chatPanel" xmlns:chat="using:CDS.ScriptChat.Avalonia" />
 ```
 
-The code is the same for both:
+The code is the same for both, except that an Avalonia `TextBox.Text` can be
+null, so read it as `_scriptTextBox.Text ?? ""`:
 
 ```csharp
 // 1. Point it at your script, and name the type from step 1.
@@ -326,7 +333,6 @@ last round of API fixes.
 | Streaming responses | A turn arrives complete, not token by token. |
 | Per-hunk accept/reject | A patch is accepted or rejected whole. |
 | Image/multi-modal input | Text only. |
-| Avalonia UI | Built, and coming in 2.0. |
 | Saving the key on Linux | It is kept in memory, unless the host supplies its own store. |
 
 The scope is deliberately **C# script chat and nothing else**. General in-app
@@ -337,22 +343,44 @@ parked with the reasoning written down — see D21 in
 ## Upgrading from 1.x
 
 An app that only uses the panels normally needs no code changes beyond adding
-`using CDS.ScriptChat.Core;` where it is missing.
+`using CDS.ScriptChat.Core;` where it is missing. Rebuild it against 2.0, because
+types have moved between assemblies. Users' saved keys and remembered provider
+still load.
+
+**May need a code change**
 
 - **Moved to `CDS.ScriptChat.Core`:** `IApiKeyStore`, `DpapiApiKeyStore`,
   `ScriptChatProviderPreference`, `ScriptChatConfigurationEventArgs` and
-  `ScriptEditAcceptedEventArgs`. Users' stored keys still load.
+  `ScriptEditAcceptedEventArgs`.
 - **`ChatTurn` and `AssistantTurnResult`** are created with property
-  initialisers instead of constructor arguments.
+  initialisers instead of constructor arguments, and can no longer be
+  deconstructed.
+- **`ScriptChatModels.ClaudeDefault`** is a property instead of a constant, so it
+  cannot be used in an attribute or as a default parameter value.
+
+**Behaves differently**
+
 - **`ScriptChatSession.Turns`** is a snapshot. Read it again after a turn rather
   than keeping the list.
-- **Logging:** event IDs are unchanged, but messages from the panels now have
-  categories under `CDS.ScriptChat.Core` instead of `CDS.ScriptChat.WinForms`.
-  Update any filter that names a category.
-- **Failed provider calls and key store failures** are logged by error type and
-  code, without the exception, because its message can quote the API key.
-- **`ScriptChatSettingsController`** is `IDisposable`. If you use it directly,
-  dispose it when the settings close, which clears the key from it.
+- **`UseStoredKey`** no longer throws when your key store or your preference
+  callback does. The chat stays off, or starts with the default provider, and the
+  user can still open the settings.
+- **The status line** says "Accept or reject the edit to continue." while an edit
+  is waiting, instead of the provider and model.
+- **The default Claude model** is now Opus 5.6. It needs an API organisation with
+  30-day data retention. With zero data retention, requests fail with a 400, so
+  choose another model, such as Sonnet 5.6 or Opus 5.5.
+- **Accepting or rejecting an edit** is reported to the model at the start of the
+  next message. Earlier messages are never changed, because the newest Claude
+  models refuse a conversation that has been edited.
+- **`ToString()`** on a record that holds a prompt, script or reply gives only
+  the type name.
+- **Log categories:** event IDs are unchanged, except that 1033 is gone. Messages
+  from the panels now have categories under `CDS.ScriptChat.Core` instead of
+  `CDS.ScriptChat.WinForms`. Update any filter that names a category.
+- **Log contents:** failures are logged by error type and code without the
+  exception, because its message can quote the API key or the script. Symbol
+  names and the text given to `SetUnavailable` are no longer logged.
 
 ## Building from source
 
@@ -373,7 +401,7 @@ On macOS everything compiles, but only the Core and Avalonia tests run. The WinF
 tests, and `tests/CDS.ScriptChat.WinForms.UITests`, need Windows.
 
 To try the panel from another app on this machine before it's on NuGet.org,
-`pack-local.ps1` packs both projects to a local feed.
+`pack-local.ps1` packs all three packages to a local feed.
 
 ## License
 

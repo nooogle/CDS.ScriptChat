@@ -15,13 +15,13 @@ namespace CDS.ScriptChat.Core;
 /// </para>
 /// <para>
 /// <b>No content-bearing message exists here, at any level (D16, D17).</b> Prompt text, response
-/// text, proposed scripts, edit summaries, symbol signatures, and the orientation blurb are never
+/// text, proposed scripts, edit summaries, symbol names and signatures, and the orientation blurb are never
 /// logged — not at <see cref="LogLevel.Trace"/>, not anywhere. Earlier this library logged that
 /// content at Trace, on the theory that a host which never enabled Trace was safe; D17 rejects
 /// that theory, because Trace can be re-enabled by anything sharing the same logging pipeline —
 /// a host misconfiguration, or another library reconfiguring the same provider — with no code
 /// change on this library's part. There is now nothing left for that to re-enable: every message
-/// here carries only structure — names, lengths, counts, timings, event IDs, and exceptions.
+/// here carries only structure — lengths, counts, timings, event IDs, and error types and codes.
 /// <see cref="ScriptChatSession"/> additionally wraps every <see cref="ILoggerFactory"/> it's
 /// given in <see cref="TraceSuppressingLoggerFactory"/>, so <see cref="LogLevel.Trace"/> is
 /// unreachable even for <c>Microsoft.Extensions.AI</c>'s own function-invocation and chat-client
@@ -101,27 +101,22 @@ internal static partial class ScriptChatLog
         EventId = 1020,
         EventName = "SymbolLookupRequested",
         Level = LogLevel.Information,
-        Message = "lookup_symbol requested. Symbol={SymbolName} ContainingType={ContainingType}")]
-    public static partial void SymbolLookupRequested(this ILogger logger, string symbolName, string? containingType);
+        Message = "lookup_symbol requested. NameLength={NameLength} HasContainingType={HasContainingType}")]
+    public static partial void SymbolLookupRequested(this ILogger logger, int nameLength, bool hasContainingType);
 
     [LoggerMessage(
         EventId = 1021,
         EventName = "SymbolLookupResolved",
         Level = LogLevel.Information,
-        Message = "lookup_symbol resolved in {ElapsedMs}ms. Symbol={SymbolName} Namespace={Namespace} Overloads={OverloadCount}")]
-    public static partial void SymbolLookupResolved(
-        this ILogger logger,
-        long elapsedMs,
-        string symbolName,
-        string? @namespace,
-        int overloadCount);
+        Message = "lookup_symbol resolved in {ElapsedMs}ms. Overloads={OverloadCount}")]
+    public static partial void SymbolLookupResolved(this ILogger logger, long elapsedMs, int overloadCount);
 
     [LoggerMessage(
         EventId = 1022,
         EventName = "SymbolLookupNotFound",
         Level = LogLevel.Information,
-        Message = "lookup_symbol found nothing in {ElapsedMs}ms. Symbol={SymbolName}")]
-    public static partial void SymbolLookupNotFound(this ILogger logger, long elapsedMs, string symbolName);
+        Message = "lookup_symbol found nothing in {ElapsedMs}ms.")]
+    public static partial void SymbolLookupNotFound(this ILogger logger, long elapsedMs);
 
     [LoggerMessage(
         EventId = 1030,
@@ -143,15 +138,6 @@ internal static partial class ScriptChatLog
         this ILogger logger,
         int turnIndex,
         EditDisposition disposition);
-
-    [LoggerMessage(
-        EventId = 1033,
-        EventName = "EditDispositionReconciliationMissed",
-        Level = LogLevel.Warning,
-        Message = "Turn {TurnIndex} proposed an edit but no matching proposal tool-result was found "
-            + "to reconcile — the model's history still says the edit is undecided even though the "
-            + "user just accepted or rejected it.")]
-    public static partial void EditDispositionReconciliationMissed(this ILogger logger, int turnIndex);
 
     [LoggerMessage(
         EventId = 1034,
@@ -236,11 +222,12 @@ internal static partial class ScriptChatLog
         EventId = 2001,
         EventName = "PanelConfigurationFailed",
         Level = LogLevel.Error,
-        Message = "Configuring the chat panel for {Provider} failed; the panel is now unavailable.")]
+        Message = "Configuring the chat panel for {Provider} failed; the panel is now unavailable. ErrorType={ErrorType} ErrorCode={ErrorCode}")]
     public static partial void PanelConfigurationFailed(
         this ILogger logger,
-        Exception exception,
-        ScriptChatProvider provider);
+        ScriptChatProvider provider,
+        string errorType,
+        int errorCode);
 
     [LoggerMessage(
         EventId = 2002,
@@ -264,8 +251,8 @@ internal static partial class ScriptChatLog
         EventId = 2004,
         EventName = "PanelUnavailable",
         Level = LogLevel.Information,
-        Message = "Chat panel marked unavailable: {Reason}")]
-    public static partial void PanelUnavailable(this ILogger logger, string reason);
+        Message = "Chat panel marked unavailable. ReasonLength={ReasonLength}")]
+    public static partial void PanelUnavailable(this ILogger logger, int reasonLength);
 
     [LoggerMessage(
         EventId = 2010,
@@ -317,8 +304,8 @@ internal static partial class ScriptChatLog
         EventId = 2022,
         EventName = "EditApplyFailed",
         Level = LogLevel.Error,
-        Message = "Applying turn {TurnIndex}'s accepted edit to the host editor failed; the proposal stays pending.")]
-    public static partial void EditApplyFailed(this ILogger logger, Exception exception, int turnIndex);
+        Message = "Applying turn {TurnIndex}'s accepted edit to the host editor failed; the proposal stays pending. ErrorType={ErrorType} ErrorCode={ErrorCode}")]
+    public static partial void EditApplyFailed(this ILogger logger, int turnIndex, string errorType, int errorCode);
 
     [LoggerMessage(
         EventId = 2023,
@@ -490,4 +477,11 @@ internal static partial class ScriptChatLog
         Level = LogLevel.Warning,
         Message = "The {Provider} Keychain item is not a valid key. ByteLength={ByteLength}")]
     public static partial void KeychainItemUnreadable(this ILogger logger, ScriptChatProvider provider, int byteLength);
+
+    [LoggerMessage(
+        EventId = 2209,
+        EventName = "PreferenceNotLoaded",
+        Level = LogLevel.Warning,
+        Message = "The remembered provider and model could not be loaded; starting with the default. ErrorType={ErrorType} ErrorCode={ErrorCode}")]
+    public static partial void PreferenceNotLoaded(this ILogger logger, string errorType, int errorCode);
 }

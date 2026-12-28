@@ -143,8 +143,9 @@ public sealed class ScriptChatHostController : INotifyPropertyChanged, IDisposab
     /// receives the API key.
     /// </param>
     /// <remarks>
-    /// Can be called before or after the scripts are added. With no key stored, the chat stays
-    /// switched off with a pointer at the settings until the user supplies one (D3).
+    /// Can be called before or after the scripts are added. With no key stored, or one that cannot
+    /// be read, the chat stays switched off with a pointer at the settings until the user supplies
+    /// one (D3). It does not throw when the store or <paramref name="loadPreference"/> does.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Any argument is <see langword="null"/>.</exception>
     public void UseStoredKey(
@@ -415,12 +416,12 @@ public sealed class ScriptChatHostController : INotifyPropertyChanged, IDisposab
     /// </summary>
     private void RestoreStoredConfiguration()
     {
-        if (ApiKeyStore is null || _loadPreference is null)
+        if (ApiKeyStore is null)
         {
             return;
         }
 
-        var preference = _loadPreference() ?? new ScriptChatProviderPreference(ScriptChatProvider.Claude, null);
+        var preference = LoadPreference() ?? new ScriptChatProviderPreference(ScriptChatProvider.Claude, null);
 
         // Before the key is looked for: without one, the settings should still open on this.
         CurrentPreference = preference;
@@ -430,12 +431,15 @@ public sealed class ScriptChatHostController : INotifyPropertyChanged, IDisposab
         {
             apiKey = ApiKeyStore.Load(preference.Provider);
         }
-        catch (Exception exception) when (exception is IOException
-            or UnauthorizedAccessException
-            or System.Security.Cryptography.CryptographicException)
+        catch (Exception exception)
         {
-            // A key file that exists but cannot be read is worth saying out loud: silently
-            // prompting for a key the user believes they already entered is baffling.
+            // Any exception, because the store can be the host's own and this runs as the app
+            // starts. By type and code alone, because a message could quote the key (D34).
+            _loggerFactory?.CreateLogger(typeof(ScriptChatHostController))
+                .ApiKeyStoreFailed("read", preference.Provider, exception.GetType().Name, exception.HResult);
+
+            // Said out loud, because prompting for a key the user believes they already entered
+            // is baffling.
             SetUnavailable("The stored API key could not be read. Choose Settings… to enter it again.");
             return;
         }
@@ -454,6 +458,24 @@ public sealed class ScriptChatHostController : INotifyPropertyChanged, IDisposab
                 ? ScriptChatModels.DefaultForProvider(preference.Provider)
                 : preference.ModelId,
         });
+    }
+
+    /// <summary>
+    /// Gets the remembered provider and model, or <see langword="null"/> when there is none that
+    /// can be used, such as one saved by a newer version.
+    /// </summary>
+    private ScriptChatProviderPreference? LoadPreference()
+    {
+        try
+        {
+            return _loadPreference?.Invoke() is { } preference && Enum.IsDefined(preference.Provider) ? preference : null;
+        }
+        catch (Exception exception)
+        {
+            _loggerFactory?.CreateLogger(typeof(ScriptChatHostController))
+                .PreferenceNotLoaded(exception.GetType().Name, exception.HResult);
+            return null;
+        }
     }
 
     private void ReplaceTargets(TargetState[] targets, int selectedIndex)

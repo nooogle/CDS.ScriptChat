@@ -22,7 +22,7 @@ internal static class Program
     /// <summary>Runs the test host.</summary>
     /// <param name="args">
     /// <c>--demo=markdown</c> or <c>--demo=patch</c> starts with a canned conversation. Neither reads
-    /// the user's saved key.
+    /// the user's saved key or remembered provider.
     /// </param>
     [STAThread]
     private static void Main(string[] args)
@@ -45,7 +45,8 @@ internal static class Program
             loggerFactory,
             csvProvider.FilePath,
             demo == DemoConversation.None ? CreateKeyStore(loggerFactory) : null,
-            demo);
+            demo,
+            demo == DemoConversation.None ? ProviderChoiceFile.ForApplication(ApplicationName) : null);
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
