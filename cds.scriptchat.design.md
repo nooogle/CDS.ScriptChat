@@ -17,13 +17,15 @@ and Fable.
 
 ## Status
 
-- **Next: docs and the 2.0 release** (milestone 5, step 6), then images
-  (planned 2026-12-24, D26–D36). See "Milestones 3–7" below for the order and the open
+- **Next: release 2.0**, then image analysis, milestone 6 (planned 2026-12-24, D26–D37). See "Milestones 3–7" below for the order and the open
   questions.
-- **Milestone 5, step 5** (Avalonia sample app and test host) — **code complete** (2026-12-28),
-  D36. Still to be tried with a real key on Windows and macOS.
-- **Milestone 5, step 4** (macOS Keychain storage) — **code complete** (2026-12-28), D35.
-  Prompts are still to be checked by hand.
+- **Milestone 5, step 6** (docs and getting 2.0 ready) — **code complete** (2026-12-28), D37.
+  2.0 is not tagged or published yet.
+- **Milestone 5, step 5** (Avalonia sample app and test host) — **complete** (2026-12-28),
+  D36. Tried with a real key on Windows and macOS by Jon (2026-12-28).
+- **Milestone 5, step 4** (macOS Keychain storage) — **complete** (2026-12-28), D35.
+  Prompts checked by hand on a real Mac by Jon (2026-12-28): Allow, Deny, cancel, and a
+  locked keychain.
 - **Milestone 5, step 3** (Avalonia settings and host panels) — **code complete**
   (2026-12-27), D34.
 - **Milestone 5, step 2** (Avalonia chat panel) — **code complete** (2026-12-26). Tested on
@@ -253,6 +255,7 @@ app can use whichever fits its own project layout better.
 | D34 | **The Avalonia settings open in a modal window, and a key with nowhere to be saved is kept in memory and said to be** (2026-12-27, Jon). A flyout would close on a stray click and lose a typed key, and showing the settings in place would hide the conversation. **The window is new each time and cleared when it closes**, unlike the WinForms dialogue, so that no key stays in a control nobody can see; the cost is fetching the model list again. It is internal, because a closed Avalonia window cannot be shown again; a host wanting its own puts `ScriptChatSettingsPanel` in it. **`UseStoredKey(applicationName)` uses DPAPI on Windows and memory elsewhere** until Keychain storage arrives, and the settings then say it is only kept in memory. Each host panel has its own, so a second one needs the key entered again. The host panel also takes an `IApiKeyStore` with an application name, which WinForms does not. **All three panels are `IDisposable` and leaving the visual tree disposes nothing.** The host panel owns the chat panel, its controller and any open settings window. **A provider's error can quote part of the key**, so in Core, for every UI, a 401, or any provider error that mentions the API key, is shown as "The provider rejected the API key." Failed provider calls and key store failures are logged by type and code, never with the exception; the stack trace is lost, which is accepted. **Forgetting a key does not stop a chat already using it**, and the status line says so; stopping it would discard the conversations. |
 | D35 | **On macOS, keys go in the login keychain, one item per application and provider, and saving deletes the old item and adds a new one** (2026-12-28, Jon). The service is `<applicationName>.scriptchat` and the account is the provider's name. **The file-based keychain, not the newer data protection one**, which returned -34018 to an app with no signing entitlement. Items are marked as not synchronising to iCloud. **Never `SecItemUpdate`:** measured on macOS 27.3.1 with two ad-hoc signatures, another build's update reported success, and then neither build could read the key. Delete and add worked, and the new build could read the result. The cost is that if the add fails the old key has gone too; the user is told that the key was not stored and that an earlier one may have been removed, and the new key stays in the box. **What a rebuild does:** changing only managed code leaves the native launcher's signature alone, and the key stays readable. A different ad-hoc signature is refused, so macOS asks the user; saving the key again settles it. **Failures** become the exceptions `IApiKeyStore` names, with the status code as `HResult`: cancelled, denied, locked with nobody to ask, and another program's item are `UnauthorizedAccessException`; an item that is not text is `CryptographicException`; the rest are `IOException`. Settings messages now say what happened instead of naming the exception type. **`ScriptChatSettingsController` is `IDisposable`** and takes no key afterwards, replacing three calls that had to be made in order. **Forgetting a key still does not stop a chat using it** (D34 reaffirmed). |
 | D36 | **Core requires no newer a Roslyn than `CDS.CSharpScript2` does, currently 5.12.0** (2026-12-28). #80 moved it to 5.13.0. The script editors depend on `Microsoft.CodeAnalysis.CSharp.Features`, which has no 5.13.0 and accepts only an exactly matching compiler package, so an app using this library with one of those editors could not restore. D22 chose the version to match the hosts, and this restates it as a rule. The Avalonia sample uses both, so a bump that breaks it now fails the build. |
+| D37 | **Settled before 2.0, because it is expensive to change afterwards** (2026-12-28, Jon). **`UseStoredKey` handles any exception** from the key store or the host's preference callback, logs its type and code, and leaves the settings usable; it runs as the app starts, and the store can be the host's own. **While an edit waits for a decision the status line says so**, in place of `ReadyStatus`, from the Core controller. **Logs no longer hold symbol names**, which can come from the user's script, nor any exception or the text given to `SetUnavailable`; this narrows D16, which allowed names and exceptions. `TraceSuppressingLoggerFactory` drops every exception, because `Microsoft.Extensions.AI` logs whatever a host's symbol lookup throws. **`ScriptChatModels.ClaudeDefault` is a property**, because a constant is compiled into the host. **The release workflow publishes Core first and stops when a push fails**; before, a failure could pass unnoticed. The remaining positional records stay as they are: a property can be added to one later without breaking callers. |
 
 ## Logging
 
@@ -301,7 +304,8 @@ log full function arguments/results and full message/option content at `Trace`,
 independently of anything `ScriptChatLog` defines — removing this library's own content
 messages would have left that dependency-level leak completely open.
 
-What's actually in place now:
+What's actually in place now (D37 since added that symbol names and exceptions are not logged
+either):
 
 - **Every content-bearing `[LoggerMessage]` this library ever defined has been deleted**, not
   demoted — `SystemPromptContent`, `TurnRequestContent`, `TurnResponseContent`,
@@ -490,14 +494,20 @@ in `CDS.ImageDisplay.Avalonia`, whose image panel that app will use:
   `ScriptChatController` needed no changes.
 - **Step 3 is code complete (2026-12-27):** `ScriptChatHostPanel` and
   `ScriptChatSettingsPanel`, D34. Their controllers' public API needed no changes.
-- **Step 4 is code complete (2026-12-28):** `KeychainApiKeyStore` in Core, D35. The native
+- **Step 4 is complete (2026-12-28):** `KeychainApiKeyStore` in Core, D35. The native
   calls are behind an internal `IKeychain`, so every failure is tested on both platforms; the
   macOS tests also use the real keychain, with prompts turned off for the test process.
-- **Step 5 is code complete (2026-12-28):** `CDS.ScriptChat.Avalonia.SampleApp`, and
+- **Step 5 is complete (2026-12-28):** `CDS.ScriptChat.Avalonia.SampleApp`, and
   `CDS.ScriptChat.Avalonia.TestHost` as well, so that both WinForms samples have a
   cross-platform equivalent. They link the WinForms samples' API, canned conversations and CSV
   log. Headless tests take the sample through a question, an accepted edit, a rejected edit and a
   run, with a scripted model.
+- **Step 6 is code complete (2026-12-28):** D37, the docs, and a check of the packages. The
+  WinForms Playground builds against 2.0 with only the version number changed, and a new
+  Avalonia app made from the package readme alone builds and runs.
+- **Checked by hand on macOS (Jon, 2026-12-28):** a real Claude conversation with an accepted
+  edit, a saved key surviving restarts, and the Keychain prompt from a differently signed build:
+  Deny, then saving the key again.
 - **Records that hold content print only their type name (2026-12-27, D17).** A record's
   generated `ToString()` prints every property. A test fails if a new public record in Core
   neither replaces it nor is listed as holding no content.
@@ -512,6 +522,8 @@ in `CDS.ImageDisplay.Avalonia`, whose image panel that app will use:
 - **Done when** the sample completes a question, an accepted edit and a rejected edit on
   Windows and macOS, and a saved key survives a restart on both. Keychain is checked by
   hand on a real Mac.
+- **Done, apart from rejecting an edit by hand on macOS (2026-12-28).** The headless tests cover
+  that on both platforms. Publishing 2.0 is a separate step.
 
 ### Milestone 6 — image analysis (D30, issue #40)
 

@@ -3,8 +3,8 @@
 Provider-agnostic conversation engine behind the CDS.ScriptChat script+chat
 panel, with Roslyn-backed symbol lookup so the assistant answers from your real
 API rather than from recall. Built on `Microsoft.Extensions.AI.IChatClient`, so
-the provider (Claude, OpenAI, Grok) is a configuration choice rather than a
-dependency. No WinForms.
+the provider (Claude or OpenAI) is a configuration choice. It has no UI of its
+own and depends on no UI framework.
 
 What it gives you:
 
@@ -41,22 +41,24 @@ What it gives you:
   and `KeychainApiKeyStore` for macOS. A Keychain call can block while macOS asks
   the user for permission.
 - `ScriptChatTarget` — describes one of a host's scripts (name, read/write
-  delegates, session-options factory) for `CDS.ScriptChat.WinForms`'s
-  `ScriptChatHostPanel` to drive a conversation per script.
+  delegates, session-options factory) for a `ScriptChatHostPanel` to drive a
+  conversation per script.
 
 > Set `<GenerateDocumentationFile>true</GenerateDocumentationFile>` in your app.
 > Roslyn only finds an assembly's documentation when the `.xml` is deployed
 > beside the `.dll`; without it every lookup returns a correct signature with no
 > prose, which looks fine and isn't.
 
-For a ready-made WinForms UI on top of this, see **CDS.ScriptChat.WinForms**.
+For a ready-made UI on top of this, see
+[CDS.ScriptChat.WinForms](https://www.nuget.org/packages/CDS.ScriptChat.WinForms) or
+[CDS.ScriptChat.Avalonia](https://www.nuget.org/packages/CDS.ScriptChat.Avalonia).
 
 **Bring your own key.** A key is stored only if you supply an `IApiKeyStore`, and
 is never logged or transmitted anywhere except the provider SDK call itself.
 
 MIT licensed.
 
-Full docs, a screenshot, and the design record: [GitHub repo](https://github.com/nooogle/CDS.ScriptChat).
+Full docs, screenshots, and the design record: [GitHub repo](https://github.com/nooogle/CDS.ScriptChat).
 
 ## Credits
 
