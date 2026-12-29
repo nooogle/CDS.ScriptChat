@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing.Imaging;
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
 
@@ -109,7 +110,7 @@ public sealed class ImageAttachmentTests
     }
 
     [TestMethod]
-    public void LongDescription_IsClippedBesideTheImage_WithAllOfItInTheToolTip()
+    public void LongDescription_IsClippedBesideTheImage()
     {
         var description = string.Join(' ', Enumerable.Repeat("Values were scaled linearly.", 12));
         _panel.Controller.AttachImage(Pictures.Image(30, 20, description));
@@ -118,16 +119,162 @@ public sealed class ImageAttachmentTests
         var label = Find<Label>("_descriptionLabel");
         label.Text.Should().Be(description);
         label.Height.Should().BeLessThanOrEqualTo(label.MaximumSize.Height);
-
-        var toolTip = AttachedImageView.WrapForToolTip(description);
-        toolTip.ReplaceLineEndings(" ").Should().Be(description);
-        toolTip.Split(Environment.NewLine).Should().OnlyContain(line => line.Length <= 70).And.HaveCountGreaterThan(1);
     }
 
     [TestMethod]
-    public void WrapForToolTip_TextWithLineBreaks_KeepsThem() =>
-        AttachedImageView.WrapForToolTip("one\ntwo\r\nthree").Should()
-            .Be(string.Join(Environment.NewLine, "one", "two", "three"));
+    public void DescriptionThatFits_IsDrawnAsItIs()
+    {
+        _panel.Controller.AttachImage(Pictures.Image(30, 20, "one\ntwo"));
+        Application.DoEvents();
+
+        Find<ClippedLabel>("_descriptionLabel").DrawnText.Should().Be("one\ntwo");
+    }
+
+    [TestMethod]
+    public void ClippedLabel_RightToLeft_DrawsFromTheRight()
+    {
+        using var label = new ClippedLabel { Size = new Size(120, 20), BackColor = Color.White, ForeColor = Color.Black, Text = "ab" };
+
+        FirstInk(label).Should().BeLessThan(30);
+        label.RightToLeft = RightToLeft.Yes;
+        FirstInk(label).Should().BeGreaterThan(80);
+
+        static int FirstInk(Control control)
+        {
+            using var bitmap = new Bitmap(control.Width, control.Height);
+            control.DrawToBitmap(bitmap, control.ClientRectangle);
+            return Enumerable.Range(0, bitmap.Width).First(x =>
+                Enumerable.Range(0, bitmap.Height).Any(y => bitmap.GetPixel(x, y).GetBrightness() < 0.5F));
+        }
+    }
+
+    [TestMethod]
+    [DataRow("one\ntwo\nthree\nfour\nfive\nsix", 1, DisplayName = "Short lines")]
+    [DataRow("Values were scaled linearly. ", 5000, DisplayName = "Very long")]
+    [DataRow("folder\\", 60, DisplayName = "Path with no spaces")]
+    [DataRow("👩‍🔬", 200, DisplayName = "Characters that must not be split")]
+    public void DescriptionThatDoesNotFit_IsDrawnUpToAnEllipsis(string repeated, int count)
+    {
+        var description = string.Concat(Enumerable.Repeat(repeated, count)).Trim();
+        _panel.Controller.AttachImage(Pictures.Image(30, 20, description));
+        Application.DoEvents();
+
+        var drawn = Find<ClippedLabel>("_descriptionLabel").DrawnText;
+
+        drawn.Should().EndWith("…");
+        drawn.Length.Should().BeInRange(10, 300);
+        description.Should().StartWith(drawn[..^1]);
+        StringInfo.ParseCombiningCharacters(description).Should().Contain(drawn.Length - 1);
+    }
+
+    [TestMethod]
+    [DataRow("_descriptionLabel")]
+    [DataRow("_pictureBox")]
+    [DataRow("_noPreviewLabel")]
+    [DataRow("_showDescriptionButton")]
+    public void Description_ClickedOrOpenedWithTheButton_IsShownWhole(string name)
+    {
+        var description = string.Join('\n', Enumerable.Repeat("Values were scaled linearly.", 400));
+        var shown = new List<string>();
+        _panel.DescriptionViewer = shown.Add;
+        _panel.Controller.AttachImage(Pictures.Image(30, 20, description));
+
+        Click(Find<Control>(name));
+
+        shown.Should().Equal(description);
+    }
+
+    [TestMethod]
+    public void ImageWithNoDescription_Clicked_OpensNothing()
+    {
+        var shown = new List<string>();
+        _panel.DescriptionViewer = shown.Add;
+        _panel.Controller.AttachImage(Pictures.Image(30, 20));
+
+        Click(Find<Control>("_pictureBox"));
+
+        Find<Button>("_showDescriptionButton").Visible.Should().BeFalse();
+        shown.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "Attached before the session went")]
+    [DataRow(true, DisplayName = "Attached after")]
+    public void NoSession_DescriptionCanBeReadButTheImageNotRemoved(bool attachAfter)
+    {
+        var image = Pictures.Image(30, 20, "Slot 1");
+        if (!attachAfter) { _panel.Controller.AttachImage(image); }
+
+        _panel.AttachSession(null);
+        if (attachAfter) { _panel.Controller.AttachImage(image); }
+
+        AssertReadableButNotRemovable();
+        _panel.AttachSession(new ScriptChatSession(_client));
+        Find<Button>("_removeButton").Enabled.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void TurnInFlight_DescriptionCanBeReadButTheImageNotRemoved()
+    {
+        var held = new HeldChatClient();
+        _panel.AttachSession(new ScriptChatSession(held));
+        Find<TextBox>("_inputTextBox").Text = "hello";
+        var sending = _panel.SendCurrentInputAsync();
+
+        _panel.Controller.AttachImage(Pictures.Image(30, 20, "Slot 1"));
+
+        AssertReadableButNotRemovable();
+        held.Release(FakeChatClient.Text("ok"));
+        WaitUntil(() => sending.IsCompleted);
+        Find<Button>("_removeButton").Enabled.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task EditAwaitingADecision_DescriptionCanBeReadButTheImageNotRemoved()
+    {
+        _panel.AttachSession(new ScriptChatSession(new FakeChatClient(
+            FakeChatClient.ToolCall("propose_script_edit", new() { ["newScript"] = "var x = 2;", ["summary"] = "Two" }),
+            FakeChatClient.Text("Done."))));
+        Find<TextBox>("_inputTextBox").Text = "Make it two";
+        await _panel.SendCurrentInputAsync();
+        _panel.Controller.CanDecide.Should().BeTrue();
+
+        _panel.Controller.AttachImage(Pictures.Image(30, 20, "Slot 1"));
+
+        AssertReadableButNotRemovable();
+        _panel.Controller.RejectEdit();
+        Find<Button>("_removeButton").Enabled.Should().BeTrue();
+    }
+
+    [TestMethod]
+    [DataRow("one\ntwo\r\nthree", "one\r\ntwo\r\nthree", DisplayName = "Line breaks")]
+    [DataRow("Slot *1* & <b>2</b>", "Slot *1* & <b>2</b>", DisplayName = "Markdown and mnemonics")]
+    [DataRow("before\0after", "before\u2400after", DisplayName = "A null, which would end the text")]
+    public void DescriptionForm_ShowsAllOfItAsPlainText(string description, string expected)
+    {
+        using var form = new ImageDescriptionForm();
+
+        form.ShowDescription(description);
+
+        DescriptionBox(form).Text.Should().Be(expected);
+    }
+
+    [TestMethod]
+    public void DescriptionForm_VeryLongText_IsKeptWholeAndScrolls()
+    {
+        var description = string.Concat(Enumerable.Repeat("画像は縮小", 20_000)) + "end";
+        using var form = new ImageDescriptionForm { StartPosition = FormStartPosition.Manual, Location = new Point(-20_000, -20_000) };
+
+        form.ShowDescription(description);
+        form.Show();
+
+        var box = DescriptionBox(form);
+        box.Text.Should().Be(description);
+        box.ReadOnly.Should().BeTrue();
+        box.ScrollBars.Should().Be(ScrollBars.Vertical);
+        box.SelectionLength.Should().Be(0);
+        box.GetLineFromCharIndex(box.TextLength).Should().BeGreaterThan(100, "it wraps");
+    }
 
     [TestMethod]
     public void ImageWithNoDescription_ShowsNoEmptyLabel()
@@ -480,6 +627,23 @@ public sealed class ImageAttachmentTests
         Find<TextBox>("_inputTextBox").Height.Should().BeGreaterThan((int)(40 * fontSize / 9));
         Find<MarkdownTextBox>("_transcriptTextBox").Height.Should().BeGreaterThan((int)(120 * fontSize / 9));
     }
+
+    private void AssertReadableButNotRemovable()
+    {
+        var shown = new List<string>();
+        _panel.DescriptionViewer = shown.Add;
+
+        Find<Button>("_removeButton").Enabled.Should().BeFalse();
+        Find<Label>("_descriptionLabel").Enabled.Should().BeTrue();
+        Find<Button>("_showDescriptionButton").PerformClick();
+
+        shown.Should().Equal("Slot 1");
+    }
+
+    private static void Click(Control control) =>
+        typeof(Control).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(control, [EventArgs.Empty]);
+
+    private static TextBox DescriptionBox(ImageDescriptionForm form) => form.Controls.OfType<TextBox>().Single();
 
     private static void AssertHoldsItsChildren(Control parent)
     {
