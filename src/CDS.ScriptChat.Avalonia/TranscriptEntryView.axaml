@@ -17,7 +17,9 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="core:ScriptChatImage">
           <StackPanel MaxWidth="320" Margin="0,0,6,6" Spacing="2">
-            <local:ImageThumbnail MaxHeight="240" />
+            <Button x:Name="_pictureButton" Classes="openImage" Click="OnOpenImageButtonClick">
+              <local:ImageThumbnail MaxHeight="240" />
+            </Button>
             <SelectableTextBlock Text="{Binding Description}"
                                  IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}"
                                  FontSize="11"

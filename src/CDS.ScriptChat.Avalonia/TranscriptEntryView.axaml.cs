@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 
 using CDS.ScriptChat.Core;
@@ -26,4 +27,12 @@ internal sealed partial class TranscriptEntryView : UserControl
     }
 
     private void OnLink(string url) => this.FindAncestorOfType<ScriptChatPanel>()?.OpenLink(url);
+
+    private void OnOpenImageButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ScriptChatImage image })
+        {
+            this.FindAncestorOfType<ScriptChatPanel>()?.OpenImage(image);
+        }
+    }
 }

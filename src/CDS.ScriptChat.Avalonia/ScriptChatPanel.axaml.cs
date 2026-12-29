@@ -158,6 +158,9 @@ public partial class ScriptChatPanel : UserControl, IDisposable
     /// <summary>Gets what this panel is a view over.</summary>
     internal ScriptChatController Controller { get; } = new();
 
+    /// <summary>Gets the window showing an image, or <see langword="null"/> while there is none.</summary>
+    internal AttachedImageWindow? ImageWindow { get; private set; }
+
     /// <summary>Gets or sets what opens a link, so that tests never start a browser.</summary>
     internal Func<string, Task<int>> LinkLauncher { get; set; } = LinkOpener.OpenAsync;
 
@@ -222,8 +225,9 @@ public partial class ScriptChatPanel : UserControl, IDisposable
     public void ClearTranscript() => Controller.ClearTranscript();
 
     /// <summary>
-    /// Disposes the chat client <see cref="Configure(ScriptChatClientOptions)"/> built, if it
-    /// built one, and disconnects the panel from its conversation.
+    /// Closes the image window if it is open, disposes the chat client
+    /// <see cref="Configure(ScriptChatClientOptions)"/> built, if it built one, and disconnects the
+    /// panel from its conversation.
     /// </summary>
     /// <remarks>
     /// Call it when the panel is finished with. Leaving the visual tree does not do it, because
@@ -257,6 +261,21 @@ public partial class ScriptChatPanel : UserControl, IDisposable
         }
     }
 
+    /// <summary>Opens an image at full size, with all of its description, in a window.</summary>
+    /// <param name="image">The image, whether waiting to be sent or already sent.</param>
+    internal void OpenImage(ScriptChatImage image)
+    {
+        // Only possible when the window could not be made modal.
+        ImageWindow?.Close();
+
+        var window = new AttachedImageWindow();
+        window.Closed += (_, _) => ImageWindow = null;
+        window.ShowImage(image);
+
+        ImageWindow = window;
+        ChildWindow.Show(window, this);
+    }
+
     /// <summary>Releases what the panel owns.</summary>
     /// <param name="disposing"><see langword="true"/> when called from <see cref="Dispose()"/>.</param>
     protected virtual void Dispose(bool disposing)
@@ -265,6 +284,8 @@ public partial class ScriptChatPanel : UserControl, IDisposable
         {
             return;
         }
+
+        ImageWindow?.Close();
 
         // Detached first: a turn still in flight finishes against the controller, and must not
         // reach a panel the host has finished with.
@@ -335,6 +356,11 @@ public partial class ScriptChatPanel : UserControl, IDisposable
             Controller.RemoveAttachment(image);
             _inputTextBox.Focus();
         }
+    }
+
+    private void OnOpenImageButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ScriptChatImage image }) { OpenImage(image); }
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)

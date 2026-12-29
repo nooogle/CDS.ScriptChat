@@ -1,0 +1,54 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:display="using:CDS.ImageDisplay.Display"
+        x:Class="CDS.ScriptChat.Avalonia.AttachedImageWindow"
+        x:ClassModifier="internal"
+        Title="Attached image"
+        Width="640" Height="560"
+        MinWidth="320" MinHeight="280"
+        CanMinimize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="*,Auto" RowSpacing="8" Margin="12">
+    <Grid x:Name="_splitGrid">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*" MinHeight="80" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="110" MinHeight="40" />
+      </Grid.RowDefinitions>
+      <Border Background="#40808080">
+        <Panel>
+          <!-- Hidden until it has an image, because it draws a hatch while it has none. -->
+          <display:BitmapDisplayPanel x:Name="_imagePanel"
+                                      IsVisible="False"
+                                      AutomationProperties.Name="Attached image"
+                                      ImageSizeChanged="OnImageSizeChanged"
+                                      PaintUnder="OnImagePaintUnder" />
+          <TextBlock x:Name="_noPreviewText"
+                     Text="No preview"
+                     IsVisible="False"
+                     FontStyle="Italic"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center" />
+        </Panel>
+      </Border>
+      <GridSplitter x:Name="_splitter"
+                    Grid.Row="1"
+                    Height="6"
+                    ResizeDirection="Rows"
+                    AutomationProperties.Name="Resize the description" />
+      <TextBox x:Name="_descriptionTextBox"
+               Grid.Row="2"
+               IsReadOnly="True"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               VerticalContentAlignment="Top"
+               AutomationProperties.Name="What the model is told about the image" />
+    </Grid>
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+      <Button x:Name="_fitButton" Content="Fit" IsEnabled="False" Click="OnFitButtonClick" />
+      <Button x:Name="_actualSizeButton" Content="Actual size" IsEnabled="False" Click="OnActualSizeButtonClick" />
+      <Button x:Name="_closeButton" Content="Close" IsCancel="True" Click="OnCloseButtonClick" />
+    </StackPanel>
+  </Grid>
+</Window>
