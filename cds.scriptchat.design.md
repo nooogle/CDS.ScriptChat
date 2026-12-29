@@ -17,6 +17,8 @@ and Fable.
 
 ## Status
 
+- **Milestone 6b** (images in both playgrounds) — **both library steps code complete**
+  (2026-12-28), D40 and D41. Next: release 2.1, then connect the WinForms Playground.
 - **Milestone 6** (image analysis) — **code complete** (2026-12-28), D39: Core, then the
   Avalonia panel. Tried with a real key on Windows and macOS by Jon (2026-12-28). See "Milestones 3–7" below.
 - **Milestone 5, step 6** (docs and getting 2.0 ready) — **code complete** (2026-12-28), D37 and D38.
@@ -260,6 +262,7 @@ app can use whichever fits its own project layout better.
 | D38 | **What has been sent to the model is never changed; a decision on an edit goes in the next user message** (2026-12-28, from the review before 2.0). Until then, accepting or rejecting rewrote the stored tool result, which milestone 2 had chosen over a separate note. Opus 5.6 and Sonnet 5.6 return a 400 when anything before a returned thinking block has changed, and the 5.5 models may, so the message after any accepted or rejected edit could have failed. The conversation now only grows, for every provider. A test over the real Anthropic SDK checks that each request repeats the last one unchanged. **Opus 5.6, the default Claude model, needs an API organisation with 30-day data retention**; one with zero data retention gets a 400 and has to choose another model, such as Sonnet 5.6 or Opus 5.5. The readme says so. |
 | D39 | **Images are sent beside the script, kept for the whole conversation, and refused rather than changed when over a limit** (2026-12-28, Jon; milestone 6, #40). **Limits, for a conversation:** 20 images, 60 MB, and 7.5 MB each, in PNG, JPEG, GIF or WebP. Claude sets them: 10 MB for each image as base64, tighter pixel limits above 20 images, and 128 MB for a request. OpenAI allows more. Core recognises the type from the bytes, because both SDKs send any type they are given. Pixel limits are left to the provider. **Earlier images are resent with every message**, because D38 forbids dropping them and Anthropic's context editing is not documented to clear images from user messages. The Files API was rejected: it stores the image with the provider and saves no tokens. **Claude requests now ask for the 5-minute prompt cache.** One 1080p image over ten messages on Opus 5.6 costs about 2 cents instead of 11, or 13 if every gap is longer than the cache lasts; the resent script gets cheaper too, and a conversation of one message costs a quarter more input. **This limits D17's "never cached" to this library and the user's computer**: the provider holds a processed form in memory for a short time. The readmes say so. **A message joins the history only once it is answered**, with or without images. Otherwise one refused image would make every later message fail, and a retry would send the prompt twice. It keeps to D38, because no reply ever followed the message that is left out. Decisions on edits that went with it are told again. **A model that cannot read images** shows as the provider's 400, with a note that images may be the reason. Checking first was rejected, because OpenAI's model list does not say. **After a failure the prompt and its images come back to the input area together, and only if the user has started nothing else**, so that an image never joins a message it was not meant for. For the same reason a message cannot be sent while an image is still being read, or the clipboard is being checked for one. That wait ends after 30 seconds, because a file on a lost network share may never answer. **Resetting a conversation while a turn is in flight keeps nothing of that turn.** `ScriptChatImage` is our own class and not `DataContent`, so that the bytes can be checked and copied, and so that a URL cannot be sent. |
 | D40 | **Images for developing an algorithm come before image generation, and an image can carry a description from the host** (2026-12-28, Jon). The main use is a playground app: attach the image being worked on, ask for an algorithm, run it, attach the result and ask again. There will be two such apps, WinForms with OpenCvSharp and Avalonia with OpenCvSharp5, so the WinForms panel gets an image UI now, and milestone 7 waits until that is released. **`ScriptChatImage.Description`** is there because these apps must convert 16-bit images and shrink large ones before sending them, and a model that is not told works out sizes and thresholds from the copy. It is sent as text just before its image. It is content: never logged, and shown to the user beside the image, because the user should see everything that is sent. Turning a `Mat` into a PNG stays in each app (D15). |
+| D41 | **The WinForms panel takes images by button, file and paste, but not by drag and drop** (2026-12-28, Jon). Windows gives a drop to the innermost control that accepts drops, and one it refuses goes no further. So a panel that accepted drops would stop a host form's own file drop from working over it, for apps that have never used images. Avalonia passes a refused drop on, so its panel keeps drag and drop. Supporting decisions: **the transcript names a sent image in text**, with its type, size and description, because it is one text control (D18); as plain text and not Markdown, so that the user sees exactly what the model was told. **The description is beside the picture**, because one of a sentence or two would be many short lines below it. **A paste is caught as the text box's paste message**, which covers the keys and the right-click menu. **WebP shows "No preview"**, because Windows Forms cannot decode it and drawing it would need WPF or a package. It is still sent. |
 
 ## Logging
 
@@ -555,6 +558,8 @@ in `CDS.ImageDisplay.Avalonia`, whose image panel that app will use:
 - **Order, one PR each:** (1) `ScriptChatImage.Description`, in Core and the Avalonia panel;
   (2) attaching images in the WinForms panel. Then release 2.1, and connect the WinForms Playground.
 - **Step 1 is code complete (2026-12-28).**
+- **Step 2 is code complete (2026-12-28):** D41. The WinForms panel, its sample and the docs. Not
+  yet tried with a real key.
 
 ### Milestone 7 — image generation (D30)
 
@@ -600,7 +605,8 @@ turn. User turns and assistant turns appear in order, each lightly formatted
 turn (added/removed lines colour-coded), with Accept/Reject as a single
 permanent pair of buttons below the transcript rather than inline per-turn
 controls — enabled only while exactly one proposal is awaiting a decision,
-disabled otherwise (D18). Accepting hands the new script to the host's setter
+disabled otherwise (D18). Images waiting to be sent are small pictures above the input box; once
+sent, the transcript names each in a line of text (D41). Accepting hands the new script to the host's setter
 delegate and marks that turn's `Disposition`; both accept and reject append a
 short follow-up line to the transcript rather than rewriting the original
 diff's caption. No separate transcript/preview split — the whole point is one

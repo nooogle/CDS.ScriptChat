@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Globalization;
 
 using CDS.ScriptChat.Core;
 
@@ -32,11 +33,13 @@ public partial class ScriptChatPanel : UserControl
     public ScriptChatPanel()
     {
         InitializeComponent();
+        FilePicker = PickFiles;
 
         _inputTextBox.TextChanged += (_, _) => Controller.InputText = _inputTextBox.Text;
         Controller.PropertyChanged += OnControllerPropertyChanged;
         Controller.EditAccepted += OnControllerEditAccepted;
         ((INotifyCollectionChanged)Controller.Transcript).CollectionChanged += OnTranscriptChanged;
+        ((INotifyCollectionChanged)Controller.Attachments).CollectionChanged += OnAttachmentsChanged;
 
         _statusLabel.Text = Controller.StatusText;
         UpdateEnabledState();
@@ -74,6 +77,23 @@ public partial class ScriptChatPanel : UserControl
     {
         get => Controller.ScriptTextSetter;
         set => Controller.ScriptTextSetter = value;
+    }
+
+    /// <summary>
+    /// Gets or sets the callback that returns the image the host is showing, or
+    /// <see langword="null"/> from it when there is none at the moment. Setting it adds an
+    /// <b>Attach current image</b> button.
+    /// </summary>
+    /// <remarks>
+    /// Called only when the user presses that button. The image is then shown beside the input box
+    /// and is not sent until the user sends a message.
+    /// </remarks>
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public Func<ScriptChatImage?>? HostImageProvider
+    {
+        get => Controller.HostImageProvider;
+        set => Controller.HostImageProvider = value;
     }
 
     /// <summary>
@@ -121,6 +141,16 @@ public partial class ScriptChatPanel : UserControl
 
     /// <summary>Gets what this panel is a view over, so that <see cref="ScriptChatHostPanel"/> can drive it.</summary>
     internal ScriptChatController Controller { get; } = new();
+
+    /// <summary>Gets or sets what asks the user for files, so that tests never open a dialogue.</summary>
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal Func<IReadOnlyList<string>> FilePicker { get; set; }
+
+    /// <summary>Gets or sets what reads the clipboard, so that tests never touch the user's.</summary>
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal Func<IDataObject?> ClipboardReader { get; set; } = Clipboard.GetDataObject;
 
     /// <summary>
     /// Builds a client and a fresh session from a provider configuration, and attaches it.
@@ -202,6 +232,23 @@ public partial class ScriptChatPanel : UserControl
         }
     }
 
+    /// <summary>
+    /// Attaches what is pasted if it is an image, and otherwise leaves it to the text box.
+    /// </summary>
+    internal async void OnInputPasting(object? sender, CancelEventArgs e)
+    {
+        // The controller does the looking, so that Enter cannot send the message without an image
+        // that is still being read. It asks straight away, before anything is awaited.
+        var attaching = Controller.FindAndAttachImagesAsync(() =>
+        {
+            var sources = ImageSources.FromClipboard(ClipboardReader);
+            e.Cancel = sources.Count > 0;
+            return Task.FromResult<IEnumerable<Func<Task<Stream>>>>(sources);
+        });
+
+        await attaching.ConfigureAwait(true);
+    }
+
     private async void OnSendButtonClick(object? sender, EventArgs e)
     {
         await SendCurrentInputAsync().ConfigureAwait(true);
@@ -231,6 +278,47 @@ public partial class ScriptChatPanel : UserControl
 
     private void OnRejectButtonClick(object? sender, EventArgs e) => Controller.RejectEdit();
 
+    private async void OnAttachButtonClick(object? sender, EventArgs e)
+    {
+        IReadOnlyList<Func<Task<Stream>>> sources;
+        try
+        {
+            sources = ImageSources.FromFiles(FilePicker());
+        }
+        catch (Exception ex)
+        {
+            // Has the controller report it as it would a failure of its own.
+            sources = [() => Task.FromException<Stream>(ex)];
+        }
+
+        // Before the wait, because by the end of it the user may be typing in the host's editor.
+        _inputTextBox.Focus();
+        await Controller.AttachImagesAsync(sources).ConfigureAwait(true);
+    }
+
+    private void OnAttachHostImageButtonClick(object? sender, EventArgs e)
+    {
+        Controller.AttachHostImage();
+        _inputTextBox.Focus();
+    }
+
+    private void OnRemoveImageRequested(object? sender, EventArgs e)
+    {
+        if (sender is AttachedImageView { AttachedImage: { } image })
+        {
+            // First, because removing the control that has focus would send it somewhere else.
+            _inputTextBox.Focus();
+            Controller.RemoveAttachment(image);
+        }
+    }
+
+    private IReadOnlyList<string> PickFiles()
+    {
+        // Emptied, so that it does not suggest the files attached last time.
+        _imageFileDialog.FileName = string.Empty;
+        return _imageFileDialog.ShowDialog(this) == DialogResult.OK ? _imageFileDialog.FileNames : [];
+    }
+
     private void OnControllerEditAccepted(object? sender, ScriptEditAcceptedEventArgs e) =>
         EditAccepted?.Invoke(this, e);
 
@@ -244,6 +332,10 @@ public partial class ScriptChatPanel : UserControl
 
             case nameof(ScriptChatController.StatusText):
                 _statusLabel.Text = Controller.StatusText;
+                break;
+
+            case nameof(ScriptChatController.CanAttachHostImage):
+                _attachHostImageButton.Visible = Controller.CanAttachHostImage;
                 break;
 
             case nameof(ScriptChatController.CanSend):
@@ -271,6 +363,34 @@ public partial class ScriptChatPanel : UserControl
                 _transcriptTextBox.SetMarkdown(null);
                 break;
         }
+    }
+
+    private void OnAttachmentsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        _attachmentsPanel.SuspendLayout();
+
+        // Also covers a reset, which does not say what was there. An image attached twice has two
+        // views, so they are matched one for one.
+        List<ScriptChatImage> wanted = [.. Controller.Attachments];
+        foreach (var view in _attachmentsPanel.Controls.OfType<AttachedImageView>().ToList())
+        {
+            if (!wanted.Remove(view.AttachedImage!))
+            {
+                _attachmentsPanel.Controls.Remove(view);
+                view.Dispose();
+            }
+        }
+
+        foreach (var image in wanted)
+        {
+            var view = new AttachedImageView();
+            view.RemoveRequested += OnRemoveImageRequested;
+            _attachmentsPanel.Controls.Add(view);
+            view.ShowImage(image);
+        }
+
+        _attachmentsPanel.Visible = Controller.Attachments.Count > 0;
+        _attachmentsPanel.ResumeLayout(performLayout: true);
     }
 
     /// <summary>
@@ -304,9 +424,25 @@ public partial class ScriptChatPanel : UserControl
     /// <summary>Appends one turn — role caption, prose, and a proposal's diff if it has one.</summary>
     private void AppendEntry(ChatTranscriptEntry entry)
     {
-        _transcriptTextBox.AppendMarkdown(string.IsNullOrWhiteSpace(entry.Turn.Text)
-            ? $"**{entry.Caption}**"
-            : $"**{entry.Caption}**\n\n{entry.Turn.Text}");
+        if (entry.Turn.Attachments.Count > 0)
+        {
+            _transcriptTextBox.AppendMarkdown($"**{entry.Caption}**");
+            _transcriptTextBox.AppendPlainText(string.Empty);
+
+            // Not as Markdown, which could hide part of what the model was told.
+            foreach (var image in entry.Turn.Attachments)
+            {
+                _transcriptTextBox.AppendPlainText(DescribeSentImage(image));
+            }
+
+            _transcriptTextBox.AppendMarkdown(entry.Turn.Text);
+        }
+        else
+        {
+            _transcriptTextBox.AppendMarkdown(string.IsNullOrWhiteSpace(entry.Turn.Text)
+                ? $"**{entry.Caption}**"
+                : $"**{entry.Caption}**\n\n{entry.Turn.Text}");
+        }
 
         if (entry.ProposalChangesNothing)
         {
@@ -326,6 +462,17 @@ public partial class ScriptChatPanel : UserControl
                 AppendDiffLine(line);
             }
         }
+    }
+
+    /// <summary>Says what an image was, because this transcript holds only text (D18).</summary>
+    private static string DescribeSentImage(ScriptChatImage image)
+    {
+        var kind = image.MediaType["image/".Length..].ToUpperInvariant();
+        var size = image.Data.Length < 1_000_000
+            ? string.Create(CultureInfo.InvariantCulture, $"{Math.Max(1, image.Data.Length / 1000)} KB")
+            : string.Create(CultureInfo.InvariantCulture, $"{image.Data.Length / 1_000_000.0:0.0} MB");
+
+        return image.Description is null ? $"[Image: {kind}, {size}]" : $"[Image: {kind}, {size}] {image.Description}";
     }
 
     private void AppendDiffLine(ScriptDiffLine line)
@@ -349,6 +496,9 @@ public partial class ScriptChatPanel : UserControl
     {
         _sendButton.Enabled = Controller.CanSend;
         _inputTextBox.Enabled = Controller.CanSend;
+        _attachmentsPanel.Enabled = Controller.CanSend;
+        _attachButton.Enabled = Controller.CanSend;
+        _attachHostImageButton.Enabled = Controller.CanSend;
         _acceptButton.Enabled = Controller.CanDecide;
         _rejectButton.Enabled = Controller.CanDecide;
     }

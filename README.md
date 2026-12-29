@@ -70,8 +70,8 @@ does this symbol look like" against its own API surface.
   is ever awaiting a decision at a time — sending another message is disabled
   until the current one is accepted or rejected, so a proposal can't get
   silently buried by later chat.
-- **Ask about an image** (Avalonia) attached from a file, the clipboard, a drop, or
-  the app itself. It is sent beside the script, and again with every later
+- **Ask about an image** attached from a file, the clipboard, or the app itself, or
+  in the Avalonia panel by dropping it. It is sent beside the script, and again with every later
   message: see [What leaves the user's computer](#what-leaves-the-users-computer).
 - **Recall earlier prompts** with Up and Down in the input box. History is the
   current conversation only, and is never written to disk.
@@ -366,7 +366,7 @@ last round of API fixes.
 | Gemini, local/self-hosted models | No base-URL override yet. Local models are the most-wanted of these — see [#38](https://github.com/nooogle/CDS.ScriptChat/issues/38). |
 | Streaming responses | A turn arrives complete, not token by token. |
 | Per-hunk accept/reject | A patch is accepted or rejected whole. |
-| Attaching images in WinForms | The Avalonia panel has it, and Core has it for a UI of your own. The WinForms panels are next (D40). |
+| Dropping images on the WinForms panel | Attach them from a file, by pasting, or from the app. A drop would be taken from a host form that accepts files itself (D41). |
 | Image generation | Planned ([design doc](cds.scriptchat.design.md), milestone 7). |
 | Saving the key on Linux | It is kept in memory, unless the host supplies its own store. |
 

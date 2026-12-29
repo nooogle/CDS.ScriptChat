@@ -1,3 +1,5 @@
+using CDS.ScriptChat.Core;
+
 using Microsoft.CodeAnalysis.CSharp.Scripting;
 using Microsoft.CodeAnalysis.Scripting;
 
@@ -9,7 +11,8 @@ namespace CDS.ScriptChat.SampleApp;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The whole integration is <see cref="InitializeChat"/> — two calls. Everything else in this
+/// The whole integration is <see cref="InitializeChat"/> — two calls, and one line more to offer
+/// the picture this app shows. Everything else in this
 /// file is the app's own business: running the script, and showing its output.
 /// </para>
 /// <para>
@@ -48,7 +51,7 @@ public partial class MainForm : Form
 
     /// <summary>
     /// The entire integration: tell the panel how to read and write the script, and which type
-    /// describes what a script can reach.
+    /// describes what a script can reach. Offering an image is optional.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -71,6 +74,11 @@ public partial class MainForm : Form
             read: () => _scriptTextBox.Text,
             write: script => _scriptTextBox.Text = script,
             api: typeof(ScriptGlobals));
+
+        _chatPanel.HostImageProvider = () => new ScriptChatImage(_fixtureView.ToPng(), "image/png")
+        {
+            Description = "The parts on the fixture, as this app draws them. It is a diagram and not a photo.",
+        };
 
         _chatPanel.UseStoredKey(ApplicationName);
     }
