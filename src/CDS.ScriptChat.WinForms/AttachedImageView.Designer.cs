@@ -40,7 +40,7 @@ partial class AttachedImageView
         _picturePanel = new System.Windows.Forms.Panel();
         _pictureBox = new System.Windows.Forms.PictureBox();
         _noPreviewLabel = new System.Windows.Forms.Label();
-        _descriptionLabel = new System.Windows.Forms.Label();
+        _descriptionLabel = new CDS.ScriptChat.WinForms.ClippedLabel();
         _removeButton = new System.Windows.Forms.Button();
         _toolTip = new System.Windows.Forms.ToolTip(components);
         _layout.SuspendLayout();
@@ -105,12 +105,16 @@ partial class AttachedImageView
         _descriptionLabel.AutoSize = true;
         _descriptionLabel.Location = new System.Drawing.Point(84, 0);
         _descriptionLabel.Margin = new System.Windows.Forms.Padding(4, 0, 0, 0);
-        _descriptionLabel.MaximumSize = new System.Drawing.Size(124, 0);
+        _descriptionLabel.MaximumSize = new System.Drawing.Size(124, 60);
         _descriptionLabel.Name = "_descriptionLabel";
         _descriptionLabel.Size = new System.Drawing.Size(124, 45);
         _descriptionLabel.TabIndex = 1;
         _descriptionLabel.Text = "What the model is told about the image";
         _descriptionLabel.UseMnemonic = false;
+        //
+        // _toolTip
+        //
+        _toolTip.AutoPopDelay = 30000;
         //
         // _removeButton
         //
@@ -149,7 +153,7 @@ partial class AttachedImageView
     private System.Windows.Forms.Panel _picturePanel;
     private System.Windows.Forms.PictureBox _pictureBox;
     private System.Windows.Forms.Label _noPreviewLabel;
-    private System.Windows.Forms.Label _descriptionLabel;
+    private CDS.ScriptChat.WinForms.ClippedLabel _descriptionLabel;
     private System.Windows.Forms.Button _removeButton;
     private System.Windows.Forms.ToolTip _toolTip;
 }

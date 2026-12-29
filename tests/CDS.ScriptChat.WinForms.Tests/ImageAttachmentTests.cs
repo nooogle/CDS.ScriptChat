@@ -109,6 +109,27 @@ public sealed class ImageAttachmentTests
     }
 
     [TestMethod]
+    public void LongDescription_IsClippedBesideTheImage_WithAllOfItInTheToolTip()
+    {
+        var description = string.Join(' ', Enumerable.Repeat("Values were scaled linearly.", 12));
+        _panel.Controller.AttachImage(Pictures.Image(30, 20, description));
+        Application.DoEvents();
+
+        var label = Find<Label>("_descriptionLabel");
+        label.Text.Should().Be(description);
+        label.Height.Should().BeLessThanOrEqualTo(label.MaximumSize.Height);
+
+        var toolTip = AttachedImageView.WrapForToolTip(description);
+        toolTip.ReplaceLineEndings(" ").Should().Be(description);
+        toolTip.Split(Environment.NewLine).Should().OnlyContain(line => line.Length <= 70).And.HaveCountGreaterThan(1);
+    }
+
+    [TestMethod]
+    public void WrapForToolTip_TextWithLineBreaks_KeepsThem() =>
+        AttachedImageView.WrapForToolTip("one\ntwo\r\nthree").Should()
+            .Be(string.Join(Environment.NewLine, "one", "two", "three"));
+
+    [TestMethod]
     public void ImageWithNoDescription_ShowsNoEmptyLabel()
     {
         _panel.Controller.AttachImage(Pictures.Image(30, 20));

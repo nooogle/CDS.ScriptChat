@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text;
 
 using CDS.ScriptChat.Core;
 
@@ -38,6 +39,12 @@ internal sealed partial class AttachedImageView : UserControl
         _descriptionLabel.Text = image.Description;
         _descriptionLabel.Visible = image.Description is not null;
 
+        // The label has room for only the start of a long one.
+        var fullText = WrapForToolTip(image.Description ?? string.Empty);
+        _toolTip.SetToolTip(_descriptionLabel, fullText);
+        _toolTip.SetToolTip(_pictureBox, fullText);
+        _toolTip.SetToolTip(_noPreviewLabel, fullText);
+
         var picture = await ThumbnailDecoder.DecodeAsync(image, _disposing.Token).ConfigureAwait(true);
         if (IsDisposed)
         {
@@ -48,6 +55,37 @@ internal sealed partial class AttachedImageView : UserControl
         _pictureBox.Image = picture;
         _pictureBox.Visible = picture is not null;
         _noPreviewLabel.Visible = picture is null;
+    }
+
+    /// <summary>Breaks text into lines, because a tooltip shows a long one as a single line across the screen.</summary>
+    /// <param name="text">The text to break. Its own line breaks are kept.</param>
+    /// <returns>The text with line breaks between words.</returns>
+    internal static string WrapForToolTip(string text)
+    {
+        const int MaxLineLength = 70;
+        var wrapped = new StringBuilder();
+        var lineLength = 0;
+
+        foreach (var word in text.ReplaceLineEndings("\n").Replace("\n", " \n ", StringComparison.Ordinal).Split(' '))
+        {
+            if (word == "\n" || (lineLength > 0 && lineLength + 1 + word.Length > MaxLineLength))
+            {
+                wrapped.Append(Environment.NewLine);
+                lineLength = 0;
+                if (word == "\n") { continue; }
+            }
+
+            if (lineLength > 0)
+            {
+                wrapped.Append(' ');
+                lineLength++;
+            }
+
+            wrapped.Append(word);
+            lineLength += word.Length;
+        }
+
+        return wrapped.ToString();
     }
 
     private void OnRemoveButtonClick(object? sender, EventArgs e) => RemoveRequested?.Invoke(this, EventArgs.Empty);
