@@ -43,7 +43,7 @@ partial class AttachedImageView
         _descriptionLabel = new CDS.ScriptChat.WinForms.ClippedLabel();
         _buttonsPanel = new System.Windows.Forms.FlowLayoutPanel();
         _removeButton = new System.Windows.Forms.Button();
-        _showDescriptionButton = new System.Windows.Forms.Button();
+        _openButton = new System.Windows.Forms.Button();
         _toolTip = new System.Windows.Forms.ToolTip(components);
         _layout.SuspendLayout();
         _picturePanel.SuspendLayout();
@@ -75,6 +75,7 @@ partial class AttachedImageView
         _picturePanel.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
         _picturePanel.Controls.Add(_pictureBox);
         _picturePanel.Controls.Add(_noPreviewLabel);
+        _picturePanel.Cursor = System.Windows.Forms.Cursors.Hand;
         _picturePanel.Location = new System.Drawing.Point(0, 0);
         _picturePanel.Margin = new System.Windows.Forms.Padding(0);
         _picturePanel.Name = "_picturePanel";
@@ -91,7 +92,7 @@ partial class AttachedImageView
         _pictureBox.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
         _pictureBox.TabIndex = 0;
         _pictureBox.TabStop = false;
-        _pictureBox.Click += OnShowDescriptionClick;
+        _pictureBox.Click += OnOpenClick;
         //
         // _noPreviewLabel
         //
@@ -103,7 +104,7 @@ partial class AttachedImageView
         _noPreviewLabel.Text = "No preview";
         _noPreviewLabel.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
         _noPreviewLabel.Visible = false;
-        _noPreviewLabel.Click += OnShowDescriptionClick;
+        _noPreviewLabel.Click += OnOpenClick;
         //
         // _descriptionLabel
         //
@@ -117,14 +118,14 @@ partial class AttachedImageView
         _descriptionLabel.TabIndex = 1;
         _descriptionLabel.Text = "What the model is told about the image";
         _descriptionLabel.UseMnemonic = false;
-        _descriptionLabel.Click += OnShowDescriptionClick;
+        _descriptionLabel.Click += OnOpenClick;
         //
         // _buttonsPanel
         //
         _buttonsPanel.AutoSize = true;
         _buttonsPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         _buttonsPanel.Controls.Add(_removeButton);
-        _buttonsPanel.Controls.Add(_showDescriptionButton);
+        _buttonsPanel.Controls.Add(_openButton);
         _buttonsPanel.FlowDirection = System.Windows.Forms.FlowDirection.TopDown;
         _buttonsPanel.Location = new System.Drawing.Point(210, 0);
         _buttonsPanel.Margin = new System.Windows.Forms.Padding(2, 0, 0, 0);
@@ -146,18 +147,18 @@ partial class AttachedImageView
         _removeButton.UseVisualStyleBackColor = true;
         _removeButton.Click += OnRemoveButtonClick;
         //
-        // _showDescriptionButton
+        // _openButton
         //
-        _showDescriptionButton.AccessibleName = "Show the whole description";
-        _showDescriptionButton.Location = new System.Drawing.Point(0, 26);
-        _showDescriptionButton.Margin = new System.Windows.Forms.Padding(0, 2, 0, 0);
-        _showDescriptionButton.Name = "_showDescriptionButton";
-        _showDescriptionButton.Size = new System.Drawing.Size(24, 24);
-        _showDescriptionButton.TabIndex = 1;
-        _showDescriptionButton.Text = "…";
-        _toolTip.SetToolTip(_showDescriptionButton, "Show the whole description");
-        _showDescriptionButton.UseVisualStyleBackColor = true;
-        _showDescriptionButton.Click += OnShowDescriptionClick;
+        _openButton.AccessibleName = "Open the image and its description";
+        _openButton.Location = new System.Drawing.Point(0, 26);
+        _openButton.Margin = new System.Windows.Forms.Padding(0, 2, 0, 0);
+        _openButton.Name = "_openButton";
+        _openButton.Size = new System.Drawing.Size(24, 24);
+        _openButton.TabIndex = 1;
+        _openButton.Text = "…";
+        _toolTip.SetToolTip(_openButton, "Open the image and its description");
+        _openButton.UseVisualStyleBackColor = true;
+        _openButton.Click += OnOpenClick;
         //
         // AttachedImageView
         //
@@ -187,6 +188,6 @@ partial class AttachedImageView
     private CDS.ScriptChat.WinForms.ClippedLabel _descriptionLabel;
     private System.Windows.Forms.FlowLayoutPanel _buttonsPanel;
     private System.Windows.Forms.Button _removeButton;
-    private System.Windows.Forms.Button _showDescriptionButton;
+    private System.Windows.Forms.Button _openButton;
     private System.Windows.Forms.ToolTip _toolTip;
 }

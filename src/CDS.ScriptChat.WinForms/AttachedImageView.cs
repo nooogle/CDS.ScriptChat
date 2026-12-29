@@ -6,7 +6,7 @@ namespace CDS.ScriptChat.WinForms;
 
 /// <summary>
 /// One image waiting to be sent: a small picture, the start of what the model will be told about
-/// it, and buttons to remove it and to show all of the description.
+/// it, and buttons to remove it and to open it in a window.
 /// </summary>
 [ToolboxItem(false)]
 internal sealed partial class AttachedImageView : UserControl
@@ -22,8 +22,8 @@ internal sealed partial class AttachedImageView : UserControl
     /// <summary>Raised when the user presses the remove button.</summary>
     public event EventHandler? RemoveRequested;
 
-    /// <summary>Raised when the user asks to see all of the description. Never raised when there is none.</summary>
-    public event EventHandler? DescriptionRequested;
+    /// <summary>Raised when the user asks to see the image at full size, with all of its description.</summary>
+    public event EventHandler? OpenRequested;
 
     /// <summary>Gets the image shown.</summary>
     [Browsable(false)]
@@ -32,7 +32,7 @@ internal sealed partial class AttachedImageView : UserControl
 
     /// <summary>Gets or sets a value indicating whether the user can remove the image.</summary>
     /// <remarks>
-    /// Used instead of disabling the whole view, because the description must be readable at all times.
+    /// Used instead of disabling the whole view, because the image can be opened at all times.
     /// </remarks>
     [Browsable(false)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -52,10 +52,8 @@ internal sealed partial class AttachedImageView : UserControl
         AttachedImage = image;
         _descriptionLabel.Text = image.Description;
         _descriptionLabel.Visible = image.Description is not null;
-        _showDescriptionButton.Visible = image.Description is not null;
-        _picturePanel.Cursor = image.Description is null ? Cursors.Default : Cursors.Hand;
 
-        var picture = await ThumbnailDecoder.DecodeAsync(image, _disposing.Token).ConfigureAwait(true);
+        var picture = await ImageDecoder.DecodeThumbnailAsync(image, _disposing.Token).ConfigureAwait(true);
         if (IsDisposed)
         {
             picture?.Dispose();
@@ -69,11 +67,5 @@ internal sealed partial class AttachedImageView : UserControl
 
     private void OnRemoveButtonClick(object? sender, EventArgs e) => RemoveRequested?.Invoke(this, EventArgs.Empty);
 
-    private void OnShowDescriptionClick(object? sender, EventArgs e)
-    {
-        if (AttachedImage?.Description is not null)
-        {
-            DescriptionRequested?.Invoke(this, EventArgs.Empty);
-        }
-    }
+    private void OnOpenClick(object? sender, EventArgs e) => OpenRequested?.Invoke(this, EventArgs.Empty);
 }
