@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 
 using AwesomeAssertions;
 
+using CDS.ImageDisplay.WinForms.BitmapDisplay;
 using CDS.Markdown;
 using CDS.ScriptChat.Core;
 using CDS.ScriptChat.Core.Tests;
@@ -171,30 +172,31 @@ public sealed class ImageAttachmentTests
     [DataRow("_descriptionLabel")]
     [DataRow("_pictureBox")]
     [DataRow("_noPreviewLabel")]
-    [DataRow("_showDescriptionButton")]
-    public void Description_ClickedOrOpenedWithTheButton_IsShownWhole(string name)
+    [DataRow("_openButton")]
+    public void Image_ClickedOrOpenedWithTheButton_IsOpened(string name)
     {
-        var description = string.Join('\n', Enumerable.Repeat("Values were scaled linearly.", 400));
-        var shown = new List<string>();
-        _panel.DescriptionViewer = shown.Add;
-        _panel.Controller.AttachImage(Pictures.Image(30, 20, description));
+        var image = Pictures.Image(30, 20, "Slot 1");
+        var opened = new List<ScriptChatImage>();
+        _panel.ImageViewer = opened.Add;
+        _panel.Controller.AttachImage(image);
 
         Click(Find<Control>(name));
 
-        shown.Should().Equal(description);
+        opened.Should().Equal(image);
     }
 
     [TestMethod]
-    public void ImageWithNoDescription_Clicked_OpensNothing()
+    public void ImageWithNoDescription_CanBeOpenedToo()
     {
-        var shown = new List<string>();
-        _panel.DescriptionViewer = shown.Add;
-        _panel.Controller.AttachImage(Pictures.Image(30, 20));
+        var image = Pictures.Image(30, 20);
+        var opened = new List<ScriptChatImage>();
+        _panel.ImageViewer = opened.Add;
+        _panel.Controller.AttachImage(image);
 
         Click(Find<Control>("_pictureBox"));
+        Find<Button>("_openButton").PerformClick();
 
-        Find<Button>("_showDescriptionButton").Visible.Should().BeFalse();
-        shown.Should().BeEmpty();
+        opened.Should().Equal(image, image);
     }
 
     [TestMethod]
@@ -250,30 +252,105 @@ public sealed class ImageAttachmentTests
     [DataRow("one\ntwo\r\nthree", "one\r\ntwo\r\nthree", DisplayName = "Line breaks")]
     [DataRow("Slot *1* & <b>2</b>", "Slot *1* & <b>2</b>", DisplayName = "Markdown and mnemonics")]
     [DataRow("before\0after", "before\u2400after", DisplayName = "A null, which would end the text")]
-    public void DescriptionForm_ShowsAllOfItAsPlainText(string description, string expected)
+    public void ImageForm_ShowsAllOfTheDescriptionAsPlainText(string description, string expected)
     {
-        using var form = new ImageDescriptionForm();
+        using var form = new AttachedImageForm();
 
-        form.ShowDescription(description);
+        form.ShowImage(Pictures.Image(30, 20, description));
 
-        DescriptionBox(form).Text.Should().Be(expected);
+        FindIn<TextBox>(form, "_descriptionTextBox").Text.Should().Be(expected);
     }
 
     [TestMethod]
-    public void DescriptionForm_VeryLongText_IsKeptWholeAndScrolls()
+    public void ImageForm_VeryLongDescription_IsKeptWholeAndScrolls()
     {
         var description = string.Concat(Enumerable.Repeat("画像は縮小", 20_000)) + "end";
-        using var form = new ImageDescriptionForm { StartPosition = FormStartPosition.Manual, Location = new Point(-20_000, -20_000) };
 
-        form.ShowDescription(description);
-        form.Show();
+        using var form = OpenImageForm(Pictures.Image(30, 20, description));
 
-        var box = DescriptionBox(form);
+        var box = FindIn<TextBox>(form, "_descriptionTextBox");
         box.Text.Should().Be(description);
         box.ReadOnly.Should().BeTrue();
         box.ScrollBars.Should().Be(ScrollBars.Vertical);
         box.SelectionLength.Should().Be(0);
         box.GetLineFromCharIndex(box.TextLength).Should().BeGreaterThan(100, "it wraps");
+    }
+
+    [TestMethod]
+    public void ImageForm_ShowsEveryPixelAsItIsSent_FittedToTheWindow()
+    {
+        // The panel would draw a picture that has a palette in shades of grey.
+        using var original = new Bitmap(600, 400, PixelFormat.Format8bppIndexed);
+        var palette = original.Palette;
+        palette.Entries[0] = Color.FromArgb(200, 30, 90);
+        original.Palette = palette;
+        using var stream = new MemoryStream();
+        original.Save(stream, ImageFormat.Png);
+
+        using var form = OpenImageForm(new ScriptChatImage(stream.ToArray(), "image/png"));
+        var panel = FindIn<BitmapDisplayPanel>(form, "_imagePanel");
+        WaitUntil(() => panel.AnythingToDisplay);
+
+        panel.ImageSize.Should().Be(new Size(600, 400));
+        foreach (var corner in new[] { new Point(0, 0), new Point(599, 0), new Point(0, 399), new Point(599, 399) })
+        {
+            panel.DisplayImage!.GetPixel(corner.X, corner.Y).ToArgb().Should().Be(Color.FromArgb(200, 30, 90).ToArgb());
+        }
+
+        AssertFitted(panel);
+        FindIn<SplitContainer>(form, "_splitContainer").Panel2Collapsed.Should().BeTrue("it has no description");
+    }
+
+    [TestMethod]
+    public void ImageForm_WheelZoomsAtOnce_AndTheButtonsResetIt()
+    {
+        using var form = OpenImageForm(Pictures.Image(600, 400, "Slot 1"));
+        var panel = FindIn<BitmapDisplayPanel>(form, "_imagePanel");
+        WaitUntil(() => panel.AnythingToDisplay);
+        var fitted = panel.PaintRect.Width;
+
+        // Straight to the control, because Windows sends a real one to whatever is under the mouse.
+        const int WmMouseWheel = 0x020A;
+        SendMessage(panel.Handle, WmMouseWheel, 120 << 16, 0);
+        panel.PaintRect.Width.Should().BeGreaterThan(fitted);
+
+        FindIn<Button>(form, "_actualSizeButton").PerformClick();
+        panel.PaintRect.Width.Should().Be(600);
+
+        FindIn<Button>(form, "_fitButton").PerformClick();
+        AssertFitted(panel);
+        form.ClientSize = new Size(form.ClientSize.Width - 100, form.ClientSize.Height);
+        AssertFitted(panel);
+    }
+
+    [TestMethod]
+    public void ImageForm_PictureThatCannotBeDrawn_SaysSoAndKeepsTheDescription()
+    {
+        // Recognised by its first bytes, so it can be attached, but there is no picture in it.
+        var damaged = Pictures.Encode(30, 20, ImageFormat.Png)[..40];
+
+        using var form = OpenImageForm(new ScriptChatImage(damaged, "image/png") { Description = "Slot 1" });
+        WaitUntil(() => FindIn<Label>(form, "_noPreviewLabel").Visible);
+
+        FindIn<BitmapDisplayPanel>(form, "_imagePanel").Visible.Should().BeFalse();
+        FindIn<Button>(form, "_fitButton").Enabled.Should().BeFalse();
+        FindIn<Button>(form, "_actualSizeButton").Enabled.Should().BeFalse();
+        FindIn<TextBox>(form, "_descriptionTextBox").Text.Should().Be("Slot 1");
+    }
+
+    [TestMethod]
+    public void ImageForm_ClosedWhileTheImageIsDecoded_DoesNotThrow()
+    {
+        var form = OpenImageForm(Pictures.Image(3000, 3000));
+
+        form.Dispose();
+        for (var i = 0; i < 20; i++)
+        {
+            Application.DoEvents();
+            Thread.Sleep(10);
+        }
+
+        form.IsDisposed.Should().BeTrue();
     }
 
     [TestMethod]
@@ -630,20 +707,33 @@ public sealed class ImageAttachmentTests
 
     private void AssertReadableButNotRemovable()
     {
-        var shown = new List<string>();
-        _panel.DescriptionViewer = shown.Add;
+        var opened = new List<ScriptChatImage>();
+        _panel.ImageViewer = opened.Add;
 
         Find<Button>("_removeButton").Enabled.Should().BeFalse();
         Find<Label>("_descriptionLabel").Enabled.Should().BeTrue();
-        Find<Button>("_showDescriptionButton").PerformClick();
+        Find<Button>("_openButton").PerformClick();
 
-        shown.Should().Equal("Slot 1");
+        opened.Should().ContainSingle().Which.Description.Should().Be("Slot 1");
     }
 
     private static void Click(Control control) =>
         typeof(Control).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(control, [EventArgs.Empty]);
 
-    private static TextBox DescriptionBox(ImageDescriptionForm form) => form.Controls.OfType<TextBox>().Single();
+    private static AttachedImageForm OpenImageForm(ScriptChatImage image)
+    {
+        var form = new AttachedImageForm { StartPosition = FormStartPosition.Manual, Location = new Point(-20_000, -20_000) };
+        form.ShowImage(image);
+        form.Show();
+        return form;
+    }
+
+    private static void AssertFitted(BitmapDisplayPanel panel)
+    {
+        var fit = Math.Min((float)panel.ClientSize.Width / panel.ImageSize.Width, (float)panel.ClientSize.Height / panel.ImageSize.Height);
+        panel.PaintRect.Width.Should().BeApproximately(panel.ImageSize.Width * fit, 1);
+        panel.PaintRect.Height.Should().BeApproximately(panel.ImageSize.Height * fit, 1);
+    }
 
     private static void AssertHoldsItsChildren(Control parent)
     {
@@ -666,7 +756,11 @@ public sealed class ImageAttachmentTests
 
     private T Find<T>(string name)
         where T : Control =>
-        _panel.Controls.Find(name, searchAllChildren: true).OfType<T>().First();
+        FindIn<T>(_panel, name);
+
+    private static T FindIn<T>(Control parent, string name)
+        where T : Control =>
+        parent.Controls.Find(name, searchAllChildren: true).OfType<T>().First();
 
     private string AddFile(string name, byte[] contents)
     {

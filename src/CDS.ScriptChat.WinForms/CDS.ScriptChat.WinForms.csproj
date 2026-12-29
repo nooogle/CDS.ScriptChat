@@ -28,6 +28,8 @@
 		     this project built locally. Depends on Markdig only; no WebView2, no host process, no
 		     network access, no file I/O of its own. -->
 		<PackageReference Include="CDS.Markdown.Lite" />
+		<!-- BitmapDisplayPanel, for zooming and panning an attached image. Has no dependencies of its own. -->
+		<PackageReference Include="CDS.ImageDisplay.WinForms" />
 	</ItemGroup>
 
 	<ItemGroup>

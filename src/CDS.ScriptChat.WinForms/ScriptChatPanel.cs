@@ -34,7 +34,7 @@ public partial class ScriptChatPanel : UserControl
     {
         InitializeComponent();
         FilePicker = PickFiles;
-        DescriptionViewer = ShowDescription;
+        ImageViewer = ShowImage;
 
         _inputTextBox.TextChanged += (_, _) => Controller.InputText = _inputTextBox.Text;
         Controller.PropertyChanged += OnControllerPropertyChanged;
@@ -148,10 +148,10 @@ public partial class ScriptChatPanel : UserControl
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal Func<IReadOnlyList<string>> FilePicker { get; set; }
 
-    /// <summary>Gets or sets what shows a whole image description, so that tests never open a dialogue.</summary>
+    /// <summary>Gets or sets what shows an image and its description, so that tests never open a dialogue.</summary>
     [Browsable(false)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    internal Action<string> DescriptionViewer { get; set; }
+    internal Action<ScriptChatImage> ImageViewer { get; set; }
 
     /// <summary>Gets or sets what reads the clipboard, so that tests never touch the user's.</summary>
     [Browsable(false)]
@@ -318,18 +318,18 @@ public partial class ScriptChatPanel : UserControl
         }
     }
 
-    private void OnImageDescriptionRequested(object? sender, EventArgs e)
+    private void OnOpenImageRequested(object? sender, EventArgs e)
     {
-        if (sender is AttachedImageView { AttachedImage.Description: { } description })
+        if (sender is AttachedImageView { AttachedImage: { } image })
         {
-            DescriptionViewer(description);
+            ImageViewer(image);
         }
     }
 
-    private void ShowDescription(string description)
+    private void ShowImage(ScriptChatImage image)
     {
-        using var form = new ImageDescriptionForm();
-        form.ShowDescription(description);
+        using var form = new AttachedImageForm();
+        form.ShowImage(image);
         form.ShowDialog(this);
     }
 
@@ -406,7 +406,7 @@ public partial class ScriptChatPanel : UserControl
         {
             var view = new AttachedImageView { CanRemove = Controller.CanSend };
             view.RemoveRequested += OnRemoveImageRequested;
-            view.DescriptionRequested += OnImageDescriptionRequested;
+            view.OpenRequested += OnOpenImageRequested;
             _attachmentsPanel.Controls.Add(view);
             view.ShowImage(image);
         }
