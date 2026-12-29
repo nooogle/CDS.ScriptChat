@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -28,7 +30,23 @@ internal static class Pictures
         return stream.ToArray();
     }
 
-    public static ScriptChatImage Image(int width, int height) => new(Png(width, height), "image/png");
+    public static ScriptChatImage Image(int width, int height) => Image(width, height, null);
+
+    public static ScriptChatImage Image(int width, int height, string? description) =>
+        new(Png(width, height), "image/png") { Description = description };
+
+    /// <summary>Gets an 8 by 8 PNG with a palette: red, green, blue and yellow quarters.</summary>
+    public static byte[] PalettePng { get; } = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAMAAADz0U65AAAADFBMVEXIHloKtDwURtzwyAAMNzgCAAAAGElEQVR42mNgAAJGIGDAw2ACAmYgwMMAAAkIAGFReZkIAAAAAElFTkSuQmCC");
+
+    /// <summary>A PNG whose header, and nothing else, says that it has 900 megapixels.</summary>
+    public static byte[] HugePng()
+    {
+        var huge = Png(30, 20);
+        BinaryPrimitives.WriteInt32BigEndian(huge.AsSpan(16), 30_000);
+        BinaryPrimitives.WriteInt32BigEndian(huge.AsSpan(20), 30_000);
+        return huge;
+    }
 }
 
 /// <summary>A folder of this test's own, deleted afterwards.</summary>

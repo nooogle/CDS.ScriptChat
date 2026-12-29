@@ -412,20 +412,10 @@ public partial class ScriptChatHostPanel : UserControl, IDisposable
         }
 
         var window = new ScriptChatSettingsWindow();
-
-        // The host may have given just this part of its window a theme of its own.
-        var theme = window.Bind(
-            ThemeVariantScope.RequestedThemeVariantProperty,
-            this.GetObservable(ThemeVariantScope.ActualThemeVariantProperty));
-
         var settings = window.Settings;
         settings.LoggerFactory = LoggerFactory;
         settings.ConfigurationApplied += (_, applied) => _controller.ApplyConfiguration(applied.ClientOptions);
-        window.Closed += (_, _) =>
-        {
-            theme.Dispose();
-            _settingsWindow = null;
-        };
+        window.Closed += (_, _) => _settingsWindow = null;
 
         if (_controller.CurrentPreference is { } preference)
         {
@@ -437,14 +427,7 @@ public partial class ScriptChatHostPanel : UserControl, IDisposable
         settings.KeyStore = ApiKeyStore;
 
         _settingsWindow = window;
-        if (TopLevel.GetTopLevel(this) is Window owner)
-        {
-            _ = window.ShowDialog(owner);
-        }
-        else
-        {
-            window.Show();
-        }
+        ChildWindow.Show(window, this);
     }
 
     private void OnControllerPropertyChanged(object? sender, PropertyChangedEventArgs e) =>

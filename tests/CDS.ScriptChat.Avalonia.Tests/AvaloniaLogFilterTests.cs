@@ -94,6 +94,34 @@ public sealed class AvaloniaLogFilterTests
     });
 
     [TestMethod]
+    public Task ImageWindow_OpenedReadAndCopied_LogsNoContent() => Ui.RunAsync(async () =>
+    {
+        var sink = new CapturingSink();
+        Logger.Sink = sink;
+        using var harness = PanelHarness.WithReplies(1);
+        harness.Panel.Controller.AttachImage(new ScriptChatImage(Pictures.Png(300, 200), "image/png")
+        {
+            Description = string.Concat(Enumerable.Repeat($"{Marker} ", 500)),
+        });
+        Ui.Settle();
+
+        harness.Window.Click(harness.Panel.Find<Button>("_openButton"));
+        var window = harness.Window.OwnedWindows.OfType<AttachedImageWindow>().Single();
+        await Ui.WaitUntilAsync(() => window.Find<Button>("_fitButton").IsEnabled);
+        window.Press(PhysicalKey.PageDown);
+        window.Press(PhysicalKey.A, Ui.CommandKey);
+        window.Press(PhysicalKey.C, Ui.CommandKey);
+        window.Click(window.Find<Button>("_actualSizeButton"));
+        (await window.Clipboard!.TryGetTextAsync()).Should().Contain(Marker);
+        window.Close();
+        Ui.Settle();
+
+        sink.LinesWith(Marker).Should().BeEmpty();
+        sink.Lines.Should().NotContain(l => l.Contains(" Property "));
+        sink.Lines.Should().Contain(l => l.StartsWith("Verbose Layout"), "the host's sink is still in use");
+    });
+
+    [TestMethod]
     public Task Panel_BeingCreated_LogsNoPropertyValues() => Ui.RunAsync(() =>
     {
         var sink = new CapturingSink();
@@ -189,6 +217,7 @@ public sealed class AvaloniaLogFilterTests
     [DataRow("recall")]
     [DataRow("reattach")]
     [DataRow("attach")]
+    [DataRow("open")]
     public Task SinkReplacedLater_BeforeTheNextUse_IsFilteredInTime(string use) => Ui.RunAsync(async () =>
     {
         var held = new HeldChatClient();
@@ -205,6 +234,7 @@ public sealed class AvaloniaLogFilterTests
         }
 
         await harness.Window.Clipboard!.SetTextAsync(Marker);
+        var described = new ScriptChatImage(Pictures.Png(30, 20), "image/png") { Description = Marker };
         var sink = new CapturingSink();
         Logger.Sink = sink;
 
@@ -230,8 +260,10 @@ public sealed class AvaloniaLogFilterTests
                 harness.Window.Content = harness.Panel;
                 break;
             case "attach":
-                harness.Panel.Controller.AttachImage(
-                    new ScriptChatImage(Pictures.Png(30, 20), "image/png") { Description = Marker });
+                harness.Panel.Controller.AttachImage(described);
+                break;
+            case "open":
+                harness.Panel.OpenImage(described);
                 break;
         }
 

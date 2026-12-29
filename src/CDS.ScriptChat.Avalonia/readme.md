@@ -73,7 +73,12 @@ ChatPanel.HostImageProvider = () =>
 
 `Description` is optional, and is sent to the model with the image. **Use it if you
 shrink or convert the image**, or the model will work out kernel sizes, areas and
-thresholds from the copy. The user sees it below the image.
+thresholds from the copy. The user sees it below the image. A long one is cut short
+until the message is sent.
+
+Clicking an attached image, or its **…** button, opens it in a window with all of its
+description. The mouse wheel zooms and dragging pans. Images in the conversation open
+too, with a click or from the keyboard.
 
 It is called on the UI thread, and only when the user presses the button.
 

@@ -196,17 +196,13 @@ public sealed class ImageAttachmentTests
     [TestMethod]
     public Task ImageWithTooManyPixels_IsAttachedButNotDecoded() => Ui.RunAsync(async () =>
     {
-        // Only the header says that it is huge.
         using var harness = PanelHarness.WithReplies(1);
-        var huge = Pictures.Png(30, 20);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(huge.AsSpan(16), 30_000);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(huge.AsSpan(20), 30_000);
 
-        harness.Panel.Controller.AttachImage(new ScriptChatImage(huge, "image/png")).Should().BeTrue();
+        harness.Panel.Controller.AttachImage(new ScriptChatImage(Pictures.HugePng(), "image/png")).Should().BeTrue();
 
         await Ui.WaitUntilAsync(() => harness.Panel.Shows("No preview"));
-        ImageThumbnail.CanDecode(harness.Panel.Controller.Attachments[0]).Should().BeFalse();
-        ImageThumbnail.CanDecode(Pictures.Image(30, 20)).Should().BeTrue();
+        ImageDecoder.CanDecode(harness.Panel.Controller.Attachments[0]).Should().BeFalse();
+        ImageDecoder.CanDecode(Pictures.Image(30, 20)).Should().BeTrue();
     });
 
     [TestMethod]

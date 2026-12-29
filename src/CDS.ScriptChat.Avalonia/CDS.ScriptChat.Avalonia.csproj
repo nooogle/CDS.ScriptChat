@@ -23,6 +23,8 @@
 
 	<ItemGroup>
 		<PackageReference Include="Avalonia" />
+		<!-- BitmapDisplayPanel, for zooming and panning an attached image. Depends only on Avalonia. -->
+		<PackageReference Include="CDS.ImageDisplay.Avalonia" />
 		<!-- D32. Markdig comes with it and is deliberately not listed in Directory.Packages.props:
 		     transitive pinning would then move the WinForms package to MarkView's version. -->
 		<PackageReference Include="MarkView.Avalonia" />

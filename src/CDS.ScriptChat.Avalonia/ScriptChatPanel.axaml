@@ -11,6 +11,19 @@
   <UserControl.Styles>
     <StyleInclude Source="avares://MarkView.Avalonia/Themes/MarkdownTheme.axaml" />
     <StyleInclude Source="avares://MarkView.Avalonia/Themes/ChatTheme.axaml" />
+    <!-- A picture that opens when clicked. A button, so that the keyboard and screen readers get it too. -->
+    <Style Selector="Button.openImage">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="AutomationProperties.Name" Value="Open the image and its description" />
+    </Style>
   </UserControl.Styles>
 
   <!-- The controller is the grid's DataContext and not the panel's, which belongs to the host. -->
@@ -54,7 +67,6 @@
       <ScrollViewer MaxHeight="150" IsVisible="{Binding !!Attachments.Count}">
         <ItemsControl x:Name="_attachments"
                       ItemsSource="{Binding Attachments}"
-                      IsEnabled="{Binding CanSend}"
                       AutomationProperties.Name="Images to send">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -64,21 +76,40 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="core:ScriptChatImage">
               <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,8,6">
-                <StackPanel MaxWidth="120" Spacing="2">
-                  <local:ImageThumbnail MaxHeight="64" />
-                  <TextBlock Text="{Binding Description}"
-                             IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}"
-                             FontSize="11"
-                             Opacity="0.75"
-                             TextWrapping="Wrap" />
+                <!-- Not reached by Tab, because the … button beside it does the same. -->
+                <Button x:Name="_pictureButton" Classes="openImage" Focusable="False" Click="OnOpenImageButtonClick">
+                  <StackPanel MaxWidth="120" Spacing="2">
+                    <local:ImageThumbnail MaxHeight="64" />
+                    <TextBlock x:Name="_descriptionText"
+                               Text="{Binding Description, Converter={x:Static local:DescriptionPreview.OneParagraph}}"
+                               IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}"
+                               FontSize="11"
+                               Opacity="0.75"
+                               MaxLines="3"
+                               TextTrimming="CharacterEllipsis"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                </Button>
+                <StackPanel Spacing="2">
+                  <!-- Only this is disabled while nothing can be sent. Images can be opened at all times. -->
+                  <Button x:Name="_removeButton"
+                          Content="✕"
+                          Padding="5,2"
+                          HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Center"
+                          IsEnabled="{Binding $parent[ItemsControl].((core:ScriptChatController)DataContext).CanSend}"
+                          ToolTip.Tip="Remove this image"
+                          AutomationProperties.Name="Remove image"
+                          Click="OnRemoveButtonClick" />
+                  <Button x:Name="_openButton"
+                          Content="…"
+                          Padding="5,2"
+                          HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Center"
+                          ToolTip.Tip="Open the image and its description"
+                          AutomationProperties.Name="Open the image and its description"
+                          Click="OnOpenImageButtonClick" />
                 </StackPanel>
-                <Button x:Name="_removeButton"
-                        Content="✕"
-                        Padding="5,2"
-                        VerticalAlignment="Top"
-                        ToolTip.Tip="Remove this image"
-                        AutomationProperties.Name="Remove image"
-                        Click="OnRemoveButtonClick" />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
