@@ -80,6 +80,7 @@ partial class AttachedImageForm
         _imagePanel.TabIndex = 0;
         _imagePanel.ZoomedOutRendering = CDS.ImageDisplay.WinForms.BitmapDisplay.ZoomedOutRendering.SmoothWhenIdle;
         _imagePanel.MouseDown += OnImagePanelMouseDown;
+        _imagePanel.MouseUp += OnImagePanelMouseUp;
         _imagePanel.MouseWheel += OnImagePanelMouseWheel;
         //
         // _noPreviewLabel

@@ -14,6 +14,9 @@ internal sealed partial class AttachedImageForm : Form
 {
     private readonly CancellationTokenSource _disposing = new();
 
+    // Where the fitted picture was when the left button went down on it, or null.
+    private RectangleF? _fittedWhenPressed;
+
     /// <summary>Initialises a new instance of the <see cref="AttachedImageForm"/> class.</summary>
     public AttachedImageForm()
     {
@@ -29,11 +32,26 @@ internal sealed partial class AttachedImageForm : Form
         using var picture = await ImageDecoder.DecodeFullSizeAsync(image, _disposing.Token).ConfigureAwait(true);
         if (IsDisposed) { return; }
 
-        _imagePanel.SetImage(picture);
-        _imagePanel.Visible = picture is not null;
-        _noPreviewLabel.Visible = picture is null;
-        _fitButton.Enabled = picture is not null;
-        _actualSizeButton.Enabled = picture is not null;
+        var isShown = picture is not null && TrySetImage(picture);
+        _imagePanel.Visible = isShown;
+        _noPreviewLabel.Visible = !isShown;
+        _fitButton.Enabled = isShown;
+        _actualSizeButton.Enabled = isShown;
+    }
+
+    private bool TrySetImage(Bitmap picture)
+    {
+        try
+        {
+            _imagePanel.SetImage(picture);
+            return true;
+        }
+        catch (Exception)
+        {
+            // The panel makes its own copy, and there may not be the memory for another one. The caller is async void,
+            // so this would otherwise end the host app.
+            return false;
+        }
     }
 
     private void ShowDescription(string? description)
@@ -50,10 +68,31 @@ internal sealed partial class AttachedImageForm : Form
     }
 
     // The panel zooms and pans only in Free mode, but only the fitted mode follows the window's size. It raises these
-    // before it acts on them, so the first turn of the wheel or drag already counts.
-    private void OnImagePanelMouseWheel(object? sender, MouseEventArgs e) => _imagePanel.DisplayMode = BitmapDisplayMode.Free;
+    // before it acts on them, so the first turn of the wheel or drag already counts. Before there is a picture they
+    // must do nothing, or it would not be fitted when it arrives.
+    private void OnImagePanelMouseWheel(object? sender, MouseEventArgs e)
+    {
+        if (_imagePanel.AnythingToDisplay) { _imagePanel.DisplayMode = BitmapDisplayMode.Free; }
+    }
 
-    private void OnImagePanelMouseDown(object? sender, MouseEventArgs e) => _imagePanel.DisplayMode = BitmapDisplayMode.Free;
+    private void OnImagePanelMouseDown(object? sender, MouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Left && _imagePanel.AnythingToDisplay && _imagePanel.DisplayMode == BitmapDisplayMode.FitToWindowCentred)
+        {
+            _fittedWhenPressed = _imagePanel.PaintRect;
+            _imagePanel.DisplayMode = BitmapDisplayMode.Free;
+        }
+    }
+
+    private void OnImagePanelMouseUp(object? sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) { return; }
+
+        // A click that moved nothing must not stop it following the window's size.
+        if (_fittedWhenPressed == _imagePanel.PaintRect) { _imagePanel.DisplayMode = BitmapDisplayMode.FitToWindowCentred; }
+
+        _fittedWhenPressed = null;
+    }
 
     private void OnFitClick(object? sender, EventArgs e) => _imagePanel.DisplayMode = BitmapDisplayMode.FitToWindowCentred;
 

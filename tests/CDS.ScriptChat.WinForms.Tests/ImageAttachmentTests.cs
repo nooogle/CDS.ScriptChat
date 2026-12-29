@@ -29,6 +29,14 @@ public sealed class ImageAttachmentTests
     private const int WmPaste = 0x0302;
     private const int CtrlV = 0x16;
 
+    // Sent straight to a control, because Windows sends real ones to whatever is under the mouse.
+    private const int WmMouseMove = 0x0200;
+    private const int WmLeftButtonDown = 0x0201;
+    private const int WmLeftButtonUp = 0x0202;
+    private const int WmRightButtonDown = 0x0204;
+    private const int WmRightButtonUp = 0x0205;
+    private const int WmMouseWheel = 0x020A;
+
     private readonly FakeChatClient _client = new(FakeChatClient.Text("A part."));
     private DirectoryInfo _folder = null!;
     private ScriptChatPanel _panel = null!;
@@ -309,8 +317,6 @@ public sealed class ImageAttachmentTests
         WaitUntil(() => panel.AnythingToDisplay);
         var fitted = panel.PaintRect.Width;
 
-        // Straight to the control, because Windows sends a real one to whatever is under the mouse.
-        const int WmMouseWheel = 0x020A;
         SendMessage(panel.Handle, WmMouseWheel, 120 << 16, 0);
         panel.PaintRect.Width.Should().BeGreaterThan(fitted);
 
@@ -321,6 +327,69 @@ public sealed class ImageAttachmentTests
         AssertFitted(panel);
         form.ClientSize = new Size(form.ClientSize.Width - 100, form.ClientSize.Height);
         AssertFitted(panel);
+    }
+
+    [TestMethod]
+    public void ImageForm_TransparentPixels_BecomeWhite()
+    {
+        using var transparent = new Bitmap(40, 30);
+        using var stream = new MemoryStream();
+        transparent.Save(stream, ImageFormat.Png);
+
+        using var form = OpenImageForm(new ScriptChatImage(stream.ToArray(), "image/png"));
+        var panel = FindIn<BitmapDisplayPanel>(form, "_imagePanel");
+        WaitUntil(() => panel.AnythingToDisplay);
+
+        Image.IsAlphaPixelFormat(panel.DisplayImage!.PixelFormat).Should().BeFalse();
+        panel.DisplayImage.GetPixel(20, 15).ToArgb().Should().Be(Color.White.ToArgb());
+    }
+
+    [TestMethod]
+    public void ImageForm_UsedBeforeThePictureIsReady_StillFitsIt()
+    {
+        using var form = OpenImageForm(Pictures.Image(1500, 1000));
+        var panel = FindIn<BitmapDisplayPanel>(form, "_imagePanel");
+        panel.AnythingToDisplay.Should().BeFalse("no messages have been handled since it was opened");
+
+        SendMessage(panel.Handle, WmLeftButtonDown, 1, At(50, 50));
+        SendMessage(panel.Handle, WmLeftButtonUp, 0, At(50, 50));
+        SendMessage(panel.Handle, WmMouseWheel, 120 << 16, 0);
+        WaitUntil(() => panel.AnythingToDisplay);
+
+        AssertFitted(panel);
+    }
+
+    [TestMethod]
+    [DataRow(WmLeftButtonDown, WmLeftButtonUp, DisplayName = "Left")]
+    [DataRow(WmRightButtonDown, WmRightButtonUp, DisplayName = "Right")]
+    public void ImageForm_ClickedWithoutDragging_StillFollowsTheWindow(int down, int up)
+    {
+        using var form = OpenImageForm(Pictures.Image(600, 400));
+        var panel = FindIn<BitmapDisplayPanel>(form, "_imagePanel");
+        WaitUntil(() => panel.AnythingToDisplay);
+
+        SendMessage(panel.Handle, down, 1, At(50, 50));
+        SendMessage(panel.Handle, up, 0, At(50, 50));
+        form.ClientSize = new Size(form.ClientSize.Width - 100, form.ClientSize.Height);
+
+        AssertFitted(panel);
+    }
+
+    [TestMethod]
+    public void ImageForm_Dragged_MovesThePictureAndLeavesItThere()
+    {
+        using var form = OpenImageForm(Pictures.Image(600, 400));
+        var panel = FindIn<BitmapDisplayPanel>(form, "_imagePanel");
+        WaitUntil(() => panel.AnythingToDisplay);
+        var before = panel.PaintRect;
+
+        SendMessage(panel.Handle, WmLeftButtonDown, 1, At(50, 50));
+        SendMessage(panel.Handle, WmMouseMove, 1, At(80, 65));
+        SendMessage(panel.Handle, WmLeftButtonUp, 0, At(80, 65));
+
+        panel.PaintRect.X.Should().BeApproximately(before.X + 30, 0.01F);
+        panel.PaintRect.Y.Should().BeApproximately(before.Y + 15, 0.01F);
+        panel.PaintRect.Size.Should().Be(before.Size);
     }
 
     [TestMethod]
@@ -727,6 +796,8 @@ public sealed class ImageAttachmentTests
         form.Show();
         return form;
     }
+
+    private static nint At(int x, int y) => (y << 16) | x;
 
     private static void AssertFitted(BitmapDisplayPanel panel)
     {

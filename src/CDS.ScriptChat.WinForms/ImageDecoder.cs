@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 
 using CDS.ScriptChat.Core;
 
@@ -30,22 +31,26 @@ internal static class ImageDecoder
     /// large, no longer wanted, or a kind that Windows Forms cannot draw, such as WebP.
     /// </returns>
     public static Task<Bitmap?> DecodeThumbnailAsync(ScriptChatImage image, CancellationToken cancellationToken) =>
-        DecodeAsync(image, MaxThumbnailEdge, cancellationToken);
+        DecodeAsync(image, MaxThumbnailEdge, PixelFormat.Format32bppArgb, cancellationToken);
 
     /// <summary>Makes a picture with every pixel of an image, away from the calling thread.</summary>
     /// <param name="image">The image to draw.</param>
     /// <param name="cancellationToken">Cancelled when the picture is no longer wanted.</param>
-    /// <returns>As for <see cref="DecodeThumbnailAsync"/>. Always 32 bits per pixel, whatever the image has.</returns>
+    /// <returns>
+    /// As for <see cref="DecodeThumbnailAsync"/>. Always 32 bits per pixel and opaque, with white wherever the image is
+    /// transparent.
+    /// </returns>
     public static Task<Bitmap?> DecodeFullSizeAsync(ScriptChatImage image, CancellationToken cancellationToken) =>
-        DecodeAsync(image, int.MaxValue, cancellationToken);
+        DecodeAsync(image, int.MaxValue, PixelFormat.Format32bppRgb, cancellationToken);
 
-    private static Task<Bitmap?> DecodeAsync(ScriptChatImage image, int maxEdge, CancellationToken cancellationToken) => Task.Run(async () =>
+    private static Task<Bitmap?> DecodeAsync(
+        ScriptChatImage image, int maxEdge, PixelFormat format, CancellationToken cancellationToken) => Task.Run(async () =>
     {
         // Held only on this side, so that a window whose message loop has ended cannot keep it.
         await s_decoding.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
-            return cancellationToken.IsCancellationRequested ? null : TryDecode(image, maxEdge);
+            return cancellationToken.IsCancellationRequested ? null : TryDecode(image, maxEdge, format);
         }
         finally
         {
@@ -53,7 +58,7 @@ internal static class ImageDecoder
         }
     }, CancellationToken.None);
 
-    private static Bitmap? TryDecode(ScriptChatImage image, int maxEdge)
+    private static Bitmap? TryDecode(ScriptChatImage image, int maxEdge, PixelFormat format)
     {
         Bitmap? picture = null;
         try
@@ -69,8 +74,9 @@ internal static class ImageDecoder
             }
 
             var scale = Math.Min(1.0, (double)maxEdge / Math.Max(full.Width, full.Height));
-            picture = new Bitmap(Math.Max(1, (int)(full.Width * scale)), Math.Max(1, (int)(full.Height * scale)));
+            picture = new Bitmap(Math.Max(1, (int)(full.Width * scale)), Math.Max(1, (int)(full.Height * scale)), format);
             using var graphics = Graphics.FromImage(picture);
+            if (!Image.IsAlphaPixelFormat(format)) { graphics.Clear(Color.White); }
 
             // At full size every pixel must be exactly as it is sent, and smoothing blends those at the edges.
             graphics.InterpolationMode = scale < 1 ? InterpolationMode.HighQualityBicubic : InterpolationMode.NearestNeighbor;
