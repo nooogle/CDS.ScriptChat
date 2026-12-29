@@ -50,8 +50,8 @@ Then the GitHub issues (`gh issue list`) for what is actually next.
 - Proposed code edits arrive only via the `propose_script_edit` /
   `propose_script_patch` tool calls and are shown as a diff, never auto-applied,
   never parsed out of markdown fences. (D5)
-- **Scope: C# script chat plus images, nothing else.** Image analysis and generation
-  are allowed (planned, not built). The panel is always attached to a script. Not a
+- **Scope: C# script chat plus images, nothing else.** Image analysis is
+  built; image generation is allowed, but on hold (D40). The panel is always attached to a script. Not a
   general in-app assistant, not settings mutation, not MCP, not data review — reopen
   those by arguing against D21, not by working around it. (D21, D27)
 - Nothing *host*-specific ships in the library: no CDS.CSharpScripting2, no

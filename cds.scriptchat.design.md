@@ -17,8 +17,8 @@ and Fable.
 
 ## Status
 
-- **Milestone 6b** (images in both playgrounds) — **both library steps code complete**
-  (2026-12-28), D40 and D41. Next: release 2.1, then connect the WinForms Playground.
+- **Milestone 6b** (images in both playgrounds) — **both library steps complete**
+  (2026-12-28), D40 and D41. 2.1 was released on 2026-12-29. Next: connect the WinForms Playground.
 - **Milestone 6** (image analysis) — **code complete** (2026-12-28), D39: Core, then the
   Avalonia panel. Tried with a real key on Windows and macOS by Jon (2026-12-28). See "Milestones 3–7" below.
 - **Milestone 5, step 6** (docs and getting 2.0 ready) — **code complete** (2026-12-28), D37 and D38.
@@ -558,8 +558,9 @@ in `CDS.ImageDisplay.Avalonia`, whose image panel that app will use:
 - **Order, one PR each:** (1) `ScriptChatImage.Description`, in Core and the Avalonia panel;
   (2) attaching images in the WinForms panel. Then release 2.1, and connect the WinForms Playground.
 - **Step 1 is code complete (2026-12-28).**
-- **Step 2 is code complete (2026-12-28):** D41. The WinForms panel, its sample and the docs. Not
-  yet tried with a real key.
+- **Step 2 is code complete (2026-12-28):** D41. The WinForms panel, its sample and the docs. Tried
+  on Windows by Jon (2026-12-28).
+- **2.1 was released on 2026-12-29.** Connecting the WinForms Playground is next.
 
 ### Milestone 7 — image generation (D30)
 
