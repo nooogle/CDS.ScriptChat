@@ -8,7 +8,7 @@ using Avalonia.Media.Imaging;
 namespace CDS.ScriptChat.SampleApp;
 
 /// <summary>
-/// Draws the parts on the fixture, each at its measured size, with one that is out of tolerance in
+/// Draws the parts on the fixture, each at its measured size, with any that is out of tolerance in
 /// red. It stands in for the camera image a real station would show.
 /// </summary>
 /// <remarks>Nothing to do with the chat, except that <see cref="ToPng"/> gives it something to attach.</remarks>

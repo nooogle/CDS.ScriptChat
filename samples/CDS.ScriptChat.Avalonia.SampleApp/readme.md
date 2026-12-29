@@ -36,7 +36,7 @@ the result. On macOS, F5 may need the fn key.
 
 ## Asking about an image
 
-The picture above the editor shows the parts on the fixture, with one out of tolerance in red. The
+The picture above the editor shows the parts on the fixture, with two out of tolerance in red. The
 sample offers it to the chat with one more line, which adds the **Attach current image** button:
 
 ```csharp
@@ -45,7 +45,7 @@ _chatPanel.HostImageProvider = () => new ScriptChatImage(_fixtureView.ToPng(), "
 
 Press it, then ask:
 
-> *Which part is out of tolerance in this picture, and would the script catch it?*
+> *Which parts are out of tolerance in this picture, and would the script catch them?*
 
 You can also attach your own image with **Attach image…**, by pasting it, or by dropping it on the
 panel. An attached image goes to the AI provider again with every later message until you start a new
