@@ -58,6 +58,8 @@ _chatPanel.HostImageProvider = () =>
 `Description` is optional, and is sent to the model with the image. **Use it if you
 shrink or convert the image**, or the model will work out kernel sizes, areas and
 thresholds from the copy. The user sees it beside the image and in the conversation.
+A long one is cut short beside the image; clicking it, or the **…** button, shows all
+of it.
 
 It is called on the UI thread, and only when the user presses the button.
 
