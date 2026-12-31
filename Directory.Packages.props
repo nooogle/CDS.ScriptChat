@@ -17,8 +17,8 @@
 		<PackageVersion Include="CDS.CSharpScript2.AvaloniaEditor" Version="4.2.0" />
 		<!-- Capped because its API may change in 0.2, and a host that uses it directly could then break. -->
 		<PackageVersion Include="CDS.ImageDisplay.Avalonia" Version="[0.1.0,0.2.0)" />
-		<PackageVersion Include="CDS.ImageDisplay.WinForms" Version="3.9.1" />
-		<PackageVersion Include="CDS.Markdown.Lite" Version="1.5.7" />
+		<PackageVersion Include="CDS.ImageDisplay.WinForms" Version="3.9.2" />
+		<PackageVersion Include="CDS.Markdown.Lite" Version="2.0.0" />
 		<PackageVersion Include="FlaUI.Core" Version="5.0.0" />
 		<PackageVersion Include="FlaUI.UIA3" Version="5.0.0" />
 		<!-- Exact, because our privacy settings depend on how this version behaves (D32). Upgrade it by
